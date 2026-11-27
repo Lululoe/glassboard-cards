@@ -18,7 +18,7 @@ window needs `editable: true` and `plugins.install: true` in `config.yaml`, see 
 Or copy the plugin into Glassboard's plugins folder yourself, as `plugins/glassboard-cards/` with `plugin.json`,
 `server.js` and `dist/`, and restart Glassboard.
 
-Needs Glassboard 1.4.0 or newer with the plugin SDK's `useElementSize`, `useTheme` and `chartColor`.
+Needs Glassboard 2.0.0 or newer.
 
 ## Cards
 
