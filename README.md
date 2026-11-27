@@ -11,7 +11,7 @@ installed, the cards show again as before.
 
 ## Installing
 
-In Glassboard, open **Settings → Plugins → Add Plugin** and enter this repository (installing from the settings
+In Glassboard, open **Settings → Plugins → Add Plugin** and enter `Lululoe/glassboard-cards` (installing from the settings
 window needs `editable: true` and `plugins.install: true` in `config.yaml`, see Glassboard's
 [Plugins](https://github.com/Lululoe/glassboard/blob/main/docs/PLUGINS.md) page).
 

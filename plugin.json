@@ -7,5 +7,6 @@
   "assets": "dist",
   "client": "client.js",
   "style": "style.css",
-  "server": "server.js"
+  "server": "server.js",
+  "repository": "https://github.com/Lululoe/glassboard-cards"
 }
