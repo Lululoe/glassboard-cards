@@ -1,0 +1,11 @@
+{
+  "id": "glassboard-cards",
+  "name": "Glassboard Cards",
+  "version": "1.0.0",
+  "description": "3D printer, storage and litter box cards.",
+  "glassboard": ">=1.4.0 <2",
+  "assets": "dist",
+  "client": "client.js",
+  "style": "style.css",
+  "server": "server.js"
+}

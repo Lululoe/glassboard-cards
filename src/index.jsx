@@ -1,0 +1,49 @@
+import PrinterCard from './printer/PrinterCard';
+import PrinterEditor from './printer/PrinterEditor';
+import StorageCard from './storage/StorageCard';
+import StorageEditor from './storage/StorageEditor';
+import LitterboxCard from './litterbox/LitterboxCard';
+import LitterboxEditor from './litterbox/LitterboxEditor';
+
+/**
+ * Glassboard Cards: the 3D printer, storage and litter box cards.
+ * @type {{id: string, name: string, register: (api: {registerCard: Function}) => void}}
+ */
+const plugin = {
+    id: 'glassboard-cards',
+    name: 'Glassboard Cards',
+    register(api) {
+        api.registerCard('printer', {
+            Component: PrinterCard,
+            headerIcon: true,
+            name: '3D Printer',
+            description: 'Progress, temperatures, spools and controls of a Bambu Lab printer',
+            icon: 'mdi:printer-3d-nozzle',
+            sizes: ['half', '1'],
+            defaults: { printer: '' },
+            Editor: PrinterEditor,
+        });
+        api.registerCard('storage', {
+            Component: StorageCard,
+            headerIcon: true,
+            name: 'Storage',
+            description: 'How full a volume is and what takes the space',
+            icon: 'lu-HardDrive',
+            sizes: ['half', '1', '2', '3'],
+            defaults: { colSpan: 2 },
+            Editor: StorageEditor,
+        });
+        api.registerCard('litterbox', {
+            Component: LitterboxCard,
+            headerIcon: true,
+            name: 'Litter box',
+            description: 'Waste drawer, litter level, visits and weight of each cat',
+            icon: 'mdi:cat',
+            sizes: ['quarter', 'half', '1'],
+            defaults: { entity_id: '' },
+            Editor: LitterboxEditor,
+        });
+    },
+};
+
+export default plugin;

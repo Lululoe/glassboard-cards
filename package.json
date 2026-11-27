@@ -1,0 +1,25 @@
+{
+  "name": "glassboard-cards",
+  "private": true,
+  "version": "1.0.0",
+  "description": "3D printer, storage and litter box cards for Glassboard",
+  "type": "module",
+  "scripts": {
+    "build": "vite build && npm run build:server",
+    "build:server": "esbuild server/index.js --bundle --platform=node --format=esm --target=node22 --outfile=server.js --log-level=warning",
+    "test": "vitest",
+    "package": "npm run build && tar -czf glassboard-cards.tgz plugin.json server.js dist README.md"
+  },
+  "devDependencies": {
+    "@testing-library/jest-dom": "6.9.1",
+    "@testing-library/react": "16.3.1",
+    "@vitejs/plugin-react": "5.1.2",
+    "esbuild": "0.27.2",
+    "jsdom": "27.4.0",
+    "lucide-react": "0.562.0",
+    "react": "19.2.3",
+    "react-dom": "19.2.3",
+    "vite": "7.3.0",
+    "vitest": "4.0.17"
+  }
+}
