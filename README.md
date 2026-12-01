@@ -177,8 +177,10 @@ entities of the integration. Only entities on the card can be read or changed th
 ```
 
 ### Backups (`backups`)
-One row per backup: its name, how long ago the last good backup was (`6 h ago`) and its state, with the snapshot count,
-size or next run under the name. The header shows the worst state of all rows.
+One row per backup: its name, how long ago the last good backup was (`6 h ago`) and its state, with its type, snapshot
+count, size or next run under the name (`Container · 38 snapshots`). The header says how many backups are healthy
+(`9/11 backups healthy`) and how full the first datastore is. Rows that aren't backups themselves, such as the datastore
+and garbage collection, go in `maintenance`: they show in their own section below and don't count toward healthy.
 
 | State | When |
 |-------|------|
@@ -187,7 +189,7 @@ size or next run under the name. The header shows the worst state of all rows.
 | Failed | The last run failed (`failed` or `attempted`), whatever the age, or a datastore is above `failAbove` percent. |
 | Unknown | No data yet, for example before the first run, or its source can't be reached. Never counts as failed. |
 
-Rows that need a look come first, worst first, so they show without scrolling. At two and three columns wide the rows
+Rows that need a look come first in their section, worst first, so they show without scrolling. At two and three columns wide the rows
 flow into as many columns. The card polls once a minute; ages count up in between.
 
 #### Configuration
@@ -196,6 +198,9 @@ flow into as many columns. The card polls once a minute; ages count up in betwee
 | `title` | string | `Backups` | Title of the card. |
 | `problemsFirst` | boolean | `true` | `false` keeps the rows in the order of `items`. |
 | `items` | array | | The backups, see below. |
+| `maintenance` | array | | Rows about the storage and upkeep around the backups, in the same format, shown in their own section. |
+| `maintenanceTitle` | string | `Maintenance` | Title of that section. |
+| `rowSpan` | number | `1` | Rows tall, 1 to 3. |
 
 Each item has a `name` and one of these sources. PromQL comes from the card's settings only; the URL is
 `services.prometheus.url` or the `PROMETHEUS_URL` environment variable.
@@ -210,6 +215,7 @@ Each item has a `name` and one of these sources. PromQL comes from the card's se
 | `next` | string | | With `entity_id`: a timestamp entity of the next run, shown as `next in 9 h`. |
 | `count` | string | | PromQL with the number of snapshots. |
 | `size` | string | | PromQL with the size in bytes. |
+| `type` | string | | What kind of backup it is, shown before the details, such as `Container`, `File system` or `Export`. |
 | `icon` | string | | An icon before the name. |
 
 A datastore row has `used` and `total` instead (PromQL, in bytes), and shows how full it is:
@@ -227,19 +233,26 @@ A datastore row has `used` and `total` instead (PromQL, in bytes), and shows how
   colSpan: 3
   items:
     - name: docker-node-01
+      type: Container
       query: pbs_snapshot_last_timestamp_seconds{backup_type="ct", backup_id="300"}
       count: pbs_snapshot_count{backup_type="ct", backup_id="300"}
     - name: Photos
+      type: File system
       query: pbs_backup_last_success_timestamp_seconds{task="files"}
       failed: pbs_backup_last_exit_code{task="files"}
-    - name: Datastore
-      used: pbs_datastore_used_bytes
-      total: pbs_datastore_total_bytes
     - name: Home Assistant
+      type: System backup
       entity_id: sensor.backup_last_successful_automatic_backup
       attempted: sensor.backup_last_attempted_automatic_backup
       next: sensor.backup_next_scheduled_automatic_backup
       staleAfter: 36
+  maintenance:
+    - name: PBS datastore
+      used: pbs_datastore_used_bytes
+      total: pbs_datastore_total_bytes
+    - name: PBS garbage collection
+      query: pbs_backup_last_success_timestamp_seconds{task="gc"}
+      staleAfter: 192
 ```
 
 ## Server API
@@ -290,7 +303,7 @@ The litter box card's robot, through Home Assistant (`503` if it isn't configure
 
 ### `backups`
 - **Load a backups card**: `{ "service": "backups", "card_id": "backups" }` returns `{ "rows": [...] }`, one per item
-  in the card's order: `{ "index", "name", "icon", "kind": "age", "last", "failed", "count", "size", "next", "staleAfter" }`
+  in the card's order, `items` first, then `maintenance` (`"section": "backups"` or `"maintenance"`, plus its `"type"`): `{ "index", "name", "icon", "kind": "age", "last", "failed", "count", "size", "next", "staleAfter" }`
   (times in Unix seconds, `null` without data, `failed` `null` when nothing says) or
   `{ "index", "name", "icon", "kind": "usage", "used", "total", "warnAbove", "failAbove" }` (bytes). A row whose source
   can't be read has `error` instead, so the other rows still show. `403` for other cards. The browser works out the
