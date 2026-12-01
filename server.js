@@ -343,11 +343,139 @@ async function handleStorageRequest(params) {
   throw new HttpError(400, "Storage card has no source: set source to prometheus or homeassistant");
 }
 
+// server/backups.js
+var TIMEOUT2 = 1e4;
+var ENTITY3 = /^[a-z_]+\.[\w-]+$/;
+var UNAVAILABLE3 = /* @__PURE__ */ new Set(["unavailable", "unknown", "none", ""]);
+var STALE_AFTER = 30;
+var WARN_ABOVE = 80;
+var FAIL_ABOVE = 95;
+var ATTEMPT_GRACE = 3600;
+var text2 = (value) => typeof value === "string" && value.trim() ? value.trim() : null;
+var entity = (value) => typeof value === "string" && ENTITY3.test(value.trim()) ? value.trim() : null;
+var positive = (value, fallback) => Number.isFinite(Number(value)) && Number(value) > 0 ? Number(value) : fallback;
+function backupRows(card) {
+  const list = (value) => Array.isArray(value) ? value : [];
+  const items = [
+    ...list(card?.items).map((item) => [item, "backups"]),
+    ...list(card?.maintenance).map((item) => [item, "maintenance"])
+  ];
+  return items.map(([item, section], index) => {
+    const name = text2(item?.name);
+    const base = { index, name, icon: text2(item?.icon), type: text2(item?.type), section };
+    if (text2(item?.used) && text2(item?.total)) {
+      return {
+        ...base,
+        kind: "usage",
+        used: item.used.trim(),
+        total: item.total.trim(),
+        warnAbove: positive(item.warnAbove, WARN_ABOVE),
+        failAbove: positive(item.failAbove, FAIL_ABOVE)
+      };
+    }
+    const query = text2(item?.query);
+    const entityId = query ? null : entity(item?.entity_id);
+    if (!query && !entityId) return null;
+    return {
+      ...base,
+      kind: "age",
+      source: query ? "prometheus" : "homeassistant",
+      query,
+      entityId,
+      failed: query ? text2(item?.failed) : null,
+      attempted: entityId ? entity(item?.attempted) : null,
+      next: entityId ? entity(item?.next) : null,
+      count: text2(item?.count),
+      size: text2(item?.size),
+      staleAfter: positive(item?.staleAfter, STALE_AFTER)
+    };
+  }).filter((row) => row && row.name);
+}
+function getBackupEntityIds() {
+  const ids = /* @__PURE__ */ new Set();
+  getAllCards().filter((card) => card.type === "backups").forEach((card) => {
+    backupRows(card).forEach((row) => [row.entityId, row.attempted, row.next].forEach((id) => id && ids.add(id)));
+  });
+  return ids;
+}
+async function promQuery2(url, query) {
+  const endpoint = `${url.replace(/\/+$/, "")}/api/v1/query?query=${encodeURIComponent(query)}`;
+  let response;
+  try {
+    response = await fetch(endpoint, { signal: AbortSignal.timeout(TIMEOUT2) });
+  } catch (err) {
+    throw new HttpError(502, `Prometheus is unreachable: ${err.message}`);
+  }
+  if (!response.ok) throw await upstreamError("Prometheus", response);
+  const body = await response.json();
+  if (body?.status !== "success") throw new HttpError(502, `Prometheus: ${body?.error || "query failed"}`);
+  return (body.data?.result || []).map((r) => Number(r.value?.[1])).filter(Number.isFinite);
+}
+async function entityTime(entityId) {
+  if (!entityId) return null;
+  const state = await getEntityState(entityId).catch(() => null);
+  if (!state || UNAVAILABLE3.has(String(state.state).toLowerCase())) return null;
+  const ms = Date.parse(state.state);
+  return Number.isFinite(ms) ? ms / 1e3 : null;
+}
+async function readRow(row, prom) {
+  const { index, name, icon, kind, type, section } = row;
+  const out = { index, name, icon, kind, type, section };
+  const optional = async (query, pick) => query ? pick(await prom(query)) : null;
+  const oldest = (values) => values.length ? Math.min(...values) : null;
+  const sum = (values) => values.length ? values.reduce((a, b) => a + b, 0) : null;
+  if (kind === "usage") {
+    const [used, total] = await Promise.all([optional(row.used, sum), optional(row.total, sum)]);
+    return { ...out, used, total, warnAbove: row.warnAbove, failAbove: row.failAbove };
+  }
+  const extras = () => Promise.all([optional(row.count, sum), optional(row.size, sum)]);
+  if (row.source === "prometheus") {
+    const [last2, failed2, [count2, size2]] = await Promise.all([
+      optional(row.query, oldest),
+      optional(row.failed, (values) => values.length ? values.some((v) => v !== 0) : null),
+      extras()
+    ]);
+    return { ...out, last: last2, failed: failed2, count: count2, size: size2, next: null, staleAfter: row.staleAfter };
+  }
+  prepareHaRequest();
+  const [last, attempted, next, [count, size]] = await Promise.all([
+    entityTime(row.entityId),
+    entityTime(row.attempted),
+    entityTime(row.next),
+    extras()
+  ]);
+  const failed = attempted == null ? null : attempted > (last ?? 0) && Date.now() / 1e3 - attempted > ATTEMPT_GRACE;
+  return { ...out, last, failed, count, size, next, staleAfter: row.staleAfter };
+}
+async function handleBackupsRequest(params) {
+  const card = findCard(params.card_id);
+  if (card?.type !== "backups") throw new HttpError(403, `Not a backups card: ${params.card_id}`);
+  const rows = backupRows(card);
+  const { url } = getServiceConfig("prometheus", { url: { env: ["PROMETHEUS_URL"], aliases: ["host"] } });
+  const base = text2(url);
+  const cache = /* @__PURE__ */ new Map();
+  const prom = (query) => {
+    if (!base) return Promise.reject(new HttpError(503, "Prometheus URL is not configured (services.prometheus.url or PROMETHEUS_URL)"));
+    if (!cache.has(query)) cache.set(query, promQuery2(base, query));
+    return cache.get(query);
+  };
+  const results = await Promise.all(rows.map((row) => readRow(row, prom).catch((err) => ({
+    index: row.index,
+    name: row.name,
+    icon: row.icon,
+    kind: row.kind,
+    type: row.type,
+    section: row.section,
+    error: err?.message || String(err)
+  }))));
+  return { rows: results };
+}
+
 // server/litter.js
 var MAX_CATS = 6;
 var HISTORY_RANGES = ["today", "week", "weight"];
-var ENTITY3 = /^[a-z_]+\.[\w-]+$/;
-var validId = (id) => typeof id === "string" && ENTITY3.test(id);
+var ENTITY4 = /^[a-z_]+\.[\w-]+$/;
+var validId = (id) => typeof id === "string" && ENTITY4.test(id);
 var DAY_MS = 24 * 60 * 60 * 1e3;
 var WEEK_DAYS = 7;
 var WEIGHT_DAYS = 30;
@@ -649,6 +777,31 @@ function demoStorageRequest(params) {
   return { ...card.pool || card.source !== "prometheus" ? DEMO_POOL : DEMO_DISK, updated };
 }
 
+// server/demoBackups.js
+var HOUR = 3600;
+var TB = 1e12;
+function demoBackupsRequest(params) {
+  const card = findCard(params.card_id);
+  if (card?.type !== "backups") throw new HttpError(403, `Not a backups card: ${params.card_id}`);
+  const now = Date.now() / 1e3;
+  return {
+    rows: backupRows(card).map((row, i) => {
+      const base = { index: row.index, name: row.name, icon: row.icon, kind: row.kind, type: row.type, section: row.section };
+      if (row.kind === "usage") return { ...base, used: 0.58 * TB, total: TB, warnAbove: row.warnAbove, failAbove: row.failAbove };
+      const age = i === 3 ? row.staleAfter * 1.5 * HOUR : i === 5 ? null : (4 + i * 1.7) * HOUR;
+      return {
+        ...base,
+        last: age == null ? null : now - age,
+        failed: age == null ? null : false,
+        count: row.count ? 14 - i % 4 : null,
+        size: row.size ? (12 + i * 7) * 1e9 : null,
+        next: row.next ? now + 9 * HOUR : null,
+        staleAfter: row.staleAfter
+      };
+    })
+  };
+}
+
 // server/demoLitter.js
 var DAY_MS2 = 24 * 60 * 60 * 1e3;
 var CYCLE_MS = 25 * 1e3;
@@ -796,9 +949,10 @@ function setup(ctx2) {
   bind(ctx2);
   ctx2.homeassistant.registerEntityIds(getPrinterEntityIds);
   ctx2.homeassistant.registerEntityIds(getLitterEntityIds);
+  ctx2.homeassistant.registerEntityIds(getBackupEntityIds);
   return {
-    services: { printer: handlePrinterRequest, storage: handleStorageRequest, litterbox: handleLitterRequest },
-    demo: { printer: demoPrinterRequest, storage: demoStorageRequest, litterbox: demoLitterRequest }
+    services: { printer: handlePrinterRequest, storage: handleStorageRequest, litterbox: handleLitterRequest, backups: handleBackupsRequest },
+    demo: { printer: demoPrinterRequest, storage: demoStorageRequest, litterbox: demoLitterRequest, backups: demoBackupsRequest }
   };
 }
 export {

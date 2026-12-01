@@ -1,12 +1,13 @@
 # Glassboard Cards
 
-Three cards for [Glassboard](https://github.com/Lululoe/glassboard), as one plugin:
+Four cards for [Glassboard](https://github.com/Lululoe/glassboard), as one plugin:
 
 - **3D Printer** (`printer`): progress, temperatures, spools and controls of a Bambu Lab printer
 - **Storage** (`storage`): how full a volume is and what takes the space, from Prometheus or Home Assistant
 - **Litter box** (`litterbox`): waste drawer, litter level, visits and weight of each cat, for a Litter-Robot
+- **Backups** (`backups`): how old the last good backup of each source is and whether it failed, from Prometheus or Home Assistant
 
-They used to be built into Glassboard. Dashboards that have these cards keep their settings: once the plugin is
+The printer, storage and litter box cards used to be built into Glassboard. Dashboards that have these cards keep their settings: once the plugin is
 installed, the cards show again as before.
 
 ## Installing
@@ -175,9 +176,75 @@ entities of the integration. Only entities on the card can be read or changed th
       visits: sensor.teddy_visits_today
 ```
 
+### Backups (`backups`)
+One row per backup: its name, how long ago the last good backup was (`6 h ago`) and its state, with the snapshot count,
+size or next run under the name. The header shows the worst state of all rows.
+
+| State | When |
+|-------|------|
+| OK | The last good backup is newer than `staleAfter`. |
+| Stale | It is older. A datastore above `warnAbove` percent shows **Filling up**, as orange as Stale. |
+| Failed | The last run failed (`failed` or `attempted`), whatever the age, or a datastore is above `failAbove` percent. |
+| Unknown | No data yet, for example before the first run, or its source can't be reached. Never counts as failed. |
+
+Rows that need a look come first, worst first, so they show without scrolling. At two and three columns wide the rows
+flow into as many columns. The card polls once a minute; ages count up in between.
+
+#### Configuration
+| Option | Type | Default | Description |
+|--------|------|---------|-------------|
+| `title` | string | `Backups` | Title of the card. |
+| `problemsFirst` | boolean | `true` | `false` keeps the rows in the order of `items`. |
+| `items` | array | | The backups, see below. |
+
+Each item has a `name` and one of these sources. PromQL comes from the card's settings only; the URL is
+`services.prometheus.url` or the `PROMETHEUS_URL` environment variable.
+
+| Option | Type | Default | Description |
+|--------|------|---------|-------------|
+| `query` | string | | PromQL with the time of the last good backup in Unix seconds. With several series, the oldest counts. |
+| `entity_id` | string | | Or a Home Assistant timestamp entity with that time. |
+| `staleAfter` | number | `30` | Hours after which the backup is stale. |
+| `failed` | string | | PromQL whose series are non-zero when the last run failed, such as an exit code. |
+| `attempted` | string | | With `entity_id`: a timestamp entity of the last attempt. An attempt newer than the last success, and more than an hour old, counts as failed. |
+| `next` | string | | With `entity_id`: a timestamp entity of the next run, shown as `next in 9 h`. |
+| `count` | string | | PromQL with the number of snapshots. |
+| `size` | string | | PromQL with the size in bytes. |
+| `icon` | string | | An icon before the name. |
+
+A datastore row has `used` and `total` instead (PromQL, in bytes), and shows how full it is:
+
+| Option | Type | Default | Description |
+|--------|------|---------|-------------|
+| `used`, `total` | string | | PromQL with the used and total bytes. |
+| `warnAbove` | number | `80` | Percent above which it shows Filling up. |
+| `failAbove` | number | `95` | Percent above which it counts as failed. |
+
+#### Example
+```yaml
+- id: backups
+  type: backups
+  colSpan: 3
+  items:
+    - name: docker-node-01
+      query: pbs_snapshot_last_timestamp_seconds{backup_type="ct", backup_id="300"}
+      count: pbs_snapshot_count{backup_type="ct", backup_id="300"}
+    - name: Photos
+      query: pbs_backup_last_success_timestamp_seconds{task="files"}
+      failed: pbs_backup_last_exit_code{task="files"}
+    - name: Datastore
+      used: pbs_datastore_used_bytes
+      total: pbs_datastore_total_bytes
+    - name: Home Assistant
+      entity_id: sensor.backup_last_successful_automatic_backup
+      attempted: sensor.backup_last_attempted_automatic_backup
+      next: sensor.backup_next_scheduled_automatic_backup
+      staleAfter: 36
+```
+
 ## Server API
 
-The cards' data comes from three services of the plugin, called like Glassboard's own (`POST /api`). What a
+The cards' data comes from four services of the plugin, called like Glassboard's own (`POST /api`). What a
 service reads always comes from the card's settings in the dashboard, never from the request.
 
 ### `printer`
@@ -221,7 +288,15 @@ The litter box card's robot, through Home Assistant (`503` if it isn't configure
   (with `value`, one of the select's options) or `set_panel_lock` (with `value`, `true` or `false`). `403` when the
   card has no such entity, `400` for other values.
 
-In demo mode, all three answer with simulated data.
+### `backups`
+- **Load a backups card**: `{ "service": "backups", "card_id": "backups" }` returns `{ "rows": [...] }`, one per item
+  in the card's order: `{ "index", "name", "icon", "kind": "age", "last", "failed", "count", "size", "next", "staleAfter" }`
+  (times in Unix seconds, `null` without data, `failed` `null` when nothing says) or
+  `{ "index", "name", "icon", "kind": "usage", "used", "total", "warnAbove", "failAbove" }` (bytes). A row whose source
+  can't be read has `error` instead, so the other rows still show. `403` for other cards. The browser works out the
+  states, so ages stay current between polls.
+
+In demo mode, all four answer with simulated data.
 
 ## Developing
 

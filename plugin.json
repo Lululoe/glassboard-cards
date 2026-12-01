@@ -2,7 +2,7 @@
   "id": "glassboard-cards",
   "name": "Glassboard Cards",
   "version": "1.0.0",
-  "description": "3D printer, storage and litter box cards.",
+  "description": "3D printer, storage, litter box and backups cards.",
   "glassboard": "^2.0.0",
   "assets": "dist",
   "client": "client.js",

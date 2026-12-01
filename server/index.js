@@ -1,9 +1,11 @@
 import { bind, HttpError, prepareHaRequest } from './glassboard.js';
 import { getPrinterEntityIds, handlePrinterRequest } from './printer.js';
 import { handleStorageRequest } from './storage.js';
+import { getBackupEntityIds, handleBackupsRequest } from './backups.js';
 import { getLitterEntityIds, litterAction, litterData, litterHistory } from './litter.js';
 import { demoPrinterRequest } from './demoPrinter.js';
 import { demoStorageRequest } from './demoStorage.js';
+import { demoBackupsRequest } from './demoBackups.js';
 import { demoLitterAction, demoLitterbox, demoLitterHistory } from './demoLitter.js';
 
 /**
@@ -35,8 +37,8 @@ function demoLitterRequest(params) {
 }
 
 /**
- * Sets up the plugin's services: `printer`, `storage` and `litterbox`, and their demo versions.
- * The entities of printer and litter box cards are watched over the live connection.
+ * Sets up the plugin's services: `printer`, `storage`, `litterbox` and `backups`, and their demo
+ * versions. The entities of printer, litter box and backups cards are watched over the live connection.
  * @param {Object} ctx - The plugin context Glassboard passes.
  * @returns {{services: Object, demo: Object}} The services.
  */
@@ -44,8 +46,9 @@ export function setup(ctx) {
     bind(ctx);
     ctx.homeassistant.registerEntityIds(getPrinterEntityIds);
     ctx.homeassistant.registerEntityIds(getLitterEntityIds);
+    ctx.homeassistant.registerEntityIds(getBackupEntityIds);
     return {
-        services: { printer: handlePrinterRequest, storage: handleStorageRequest, litterbox: handleLitterRequest },
-        demo: { printer: demoPrinterRequest, storage: demoStorageRequest, litterbox: demoLitterRequest },
+        services: { printer: handlePrinterRequest, storage: handleStorageRequest, litterbox: handleLitterRequest, backups: handleBackupsRequest },
+        demo: { printer: demoPrinterRequest, storage: demoStorageRequest, litterbox: demoLitterRequest, backups: demoBackupsRequest },
     };
 }
