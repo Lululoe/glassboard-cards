@@ -2,11 +2,13 @@ import PrinterCard from './printer/PrinterCard';
 import PrinterEditor from './printer/PrinterEditor';
 import StorageCard from './storage/StorageCard';
 import StorageEditor from './storage/StorageEditor';
+import ServerStatsCard from './serverstats/ServerStatsCard';
+import ServerStatsEditor from './serverstats/ServerStatsEditor';
 import LitterboxCard from './litterbox/LitterboxCard';
 import LitterboxEditor from './litterbox/LitterboxEditor';
 
 /**
- * Glassboard Cards: the 3D printer, storage and litter box cards.
+ * Glassboard Cards: the 3D printer, storage, server stats and litter box cards.
  * @type {{id: string, name: string, register: (api: {registerCard: Function}) => void}}
  */
 const plugin = {
@@ -32,6 +34,15 @@ const plugin = {
             sizes: ['half', '1', '2', '3'],
             defaults: { colSpan: 2 },
             Editor: StorageEditor,
+        });
+        api.registerCard('promstats', {
+            Component: ServerStatsCard,
+            headerIcon: true,
+            name: 'Server Stats (Prometheus)',
+            description: 'CPU, memory, storage, network and temperature of a host, from Prometheus',
+            icon: 'lu-Gauge',
+            defaults: { colSpan: 2, instance: '', sensors: ['cpu', 'ram', 'storage', 'network', 'temp'] },
+            Editor: ServerStatsEditor,
         });
         api.registerCard('litterbox', {
             Component: LitterboxCard,

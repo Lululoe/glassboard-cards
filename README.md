@@ -1,12 +1,13 @@
 # Glassboard Cards
 
-Three cards for [Glassboard](https://github.com/Lululoe/glassboard), as one plugin:
+Four cards for [Glassboard](https://github.com/Lululoe/glassboard), as one plugin:
 
 - **3D Printer** (`printer`): progress, temperatures, spools and controls of a Bambu Lab printer
 - **Storage** (`storage`): how full a volume is and what takes the space, from Prometheus or Home Assistant
+- **Server Stats** (`promstats`): CPU, memory, storage, network and temperature of a host, from Prometheus
 - **Litter box** (`litterbox`): waste drawer, litter level, visits and weight of each cat, for a Litter-Robot
 
-They used to be built into Glassboard. Dashboards that have these cards keep their settings: once the plugin is
+The printer, storage and litter box cards used to be built into Glassboard. Dashboards that have these cards keep their settings: once the plugin is
 installed, the cards show again as before.
 
 ## Installing
@@ -120,6 +121,36 @@ TiB…) to GB; entities without a unit count as GB. Unavailable entities are lef
     - name: Backups
       entity: sensor.backups_size
       color: green
+```
+
+### Server Stats (`promstats`)
+A host's CPU load, RAM, storage, network traffic and CPU temperature, from the
+[node exporter](https://github.com/prometheus/node_exporter) metrics in Prometheus: the Prometheus version of
+Glassboard's built-in Server Stats card (`serverstats`, which reads Glances), with the same rows and look. The header
+shows the host's name and its uptime. The temperature row has bars of the last ten minutes. It polls every 15 seconds.
+
+The URL is `services.prometheus.url` or the `PROMETHEUS_URL` environment variable, as for the Storage card. The card
+reports a host above 85 °C or with nearly full storage to the sidebar.
+
+#### Configuration
+| Option | Type | Default | Description |
+|--------|------|---------|-------------|
+| `instance` | string | required | The host's `instance` label in Prometheus, such as `docker-node-01`. |
+| `name` | string | the instance | Name to show. |
+| `mount` | string | `/` | The mount point of the filesystem the storage row shows. |
+| `interfaces` | string | | A regex of the network interfaces to add up. By default all but loopback, bridges and virtual ones (`veth`, `docker`, `vmbr`, Proxmox' `fw*`…). |
+| `sensors` | array | all | The rows: `cpu`, `ram`, `storage`, `network`, `temp`. `data.sensors`, as the built-in card has it, works too. |
+
+RAM used is total minus available; storage used is size minus what is available to users. The temperature is the CPU
+package sensor, else the hottest core, else a CPU thermal zone. A row without data in Prometheus says so.
+
+#### Example
+```yaml
+- id: pve
+  type: promstats
+  instance: pve-01
+  name: Proxmox
+  sensors: [cpu, ram, storage, temp]
 ```
 
 ### Litter Box (`litterbox`)

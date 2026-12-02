@@ -343,6 +343,103 @@ async function handleStorageRequest(params) {
   throw new HttpError(400, "Storage card has no source: set source to prometheus or homeassistant");
 }
 
+// server/serverstats.js
+var TIMEOUT2 = 1e4;
+var GIB = 1024 ** 3;
+var SERVER_STATS_TYPE = "promstats";
+var DEFAULT_INTERFACES_EXCLUDED = "lo|veth.*|docker.*|br-.*|vmbr.*|virbr.*|fwbr.*|fwpr.*|fwln.*|tap.*|cni.*|flannel.*|cali.*|hassio";
+var RATE = "2m";
+var HISTORY_SPAN = 10 * 60;
+var HISTORY_STEP = 60;
+var text2 = (value) => typeof value === "string" && value.trim() ? value.trim() : null;
+var quote2 = (value) => `"${String(value).replace(/\\/g, "\\\\").replace(/"/g, '\\"')}"`;
+var toGb = (bytes) => Math.round((bytes || 0) / GIB * 10) / 10;
+function serverStatsQueries(card) {
+  const instance = text2(card?.instance);
+  if (!instance) throw new HttpError(400, "Server stats card needs instance: the host's instance label in Prometheus");
+  const host2 = `instance=${quote2(instance)}`;
+  const fs = `${host2}, mountpoint=${quote2(text2(card.mount) || "/")}`;
+  const own = text2(card.interfaces);
+  const nic = own ? `${host2}, device=~${quote2(own)}` : `${host2}, device!~${quote2(DEFAULT_INTERFACES_EXCLUDED)}`;
+  return {
+    cpu: `100 * (1 - avg(rate(node_cpu_seconds_total{${host2}, mode="idle"}[${RATE}])))`,
+    ramTotal: `node_memory_MemTotal_bytes{${host2}}`,
+    ramAvailable: `node_memory_MemAvailable_bytes{${host2}}`,
+    fsSize: `max(node_filesystem_size_bytes{${fs}})`,
+    fsAvailable: `max(node_filesystem_avail_bytes{${fs}})`,
+    netIn: `sum(rate(node_network_receive_bytes_total{${nic}}[${RATE}]))`,
+    netOut: `sum(rate(node_network_transmit_bytes_total{${nic}}[${RATE}]))`,
+    boot: `node_boot_time_seconds{${host2}}`,
+    hwmon: `node_hwmon_temp_celsius{${host2}} * on(instance, chip, sensor) group_left(label) node_hwmon_sensor_label{${host2}}`,
+    zones: `node_thermal_zone_temp{${host2}}`
+  };
+}
+async function promApi(base, path, params) {
+  const search = new URLSearchParams(Object.entries(params).map(([k, v]) => [k, String(v)]));
+  let response;
+  try {
+    response = await fetch(`${base.replace(/\/+$/, "")}/api/v1/${path}?${search}`, { signal: AbortSignal.timeout(TIMEOUT2) });
+  } catch (err) {
+    throw new HttpError(502, `Prometheus is unreachable: ${err.message}`);
+  }
+  if (!response.ok) throw await upstreamError("Prometheus", response);
+  const body = await response.json();
+  if (body?.status !== "success") throw new HttpError(502, `Prometheus: ${body?.error || "query failed"}`);
+  return body.data?.result || [];
+}
+var first = (series) => {
+  const value = Number(series?.[0]?.value?.[1]);
+  return Number.isFinite(value) ? value : null;
+};
+function pickTemperature(hwmon, zones) {
+  const label = (s) => String(s.metric?.label || "").toLowerCase();
+  const last = (s) => Number(s.values?.[s.values.length - 1]?.[1]) || 0;
+  const hottest = (list) => [...list].sort((a, b) => last(b) - last(a))[0];
+  const zone = (needle) => zones.find((s) => String(s.metric?.type || "").toLowerCase().includes(needle));
+  return hwmon.find((s) => label(s).startsWith("package id")) || hottest(hwmon.filter((s) => label(s).startsWith("core"))) || zone("x86_pkg") || zone("cpu") || hottest(hwmon.filter((s) => /cpu|tctl|tdie/.test(label(s)))) || zones[0] || hwmon[0];
+}
+async function serverStats(card, now = Math.floor(Date.now() / 1e3)) {
+  const { url } = getServiceConfig("prometheus", { url: { env: ["PROMETHEUS_URL"], aliases: ["host"] } });
+  const base = text2(card.url) || text2(url);
+  if (!base) throw new HttpError(503, "Prometheus URL is not configured (services.prometheus.url or PROMETHEUS_URL)");
+  const q = serverStatsQueries(card);
+  const instant = (query) => promApi(base, "query", { query, time: now });
+  const range = (query) => promApi(base, "query_range", { query, start: now - HISTORY_SPAN, end: now, step: HISTORY_STEP });
+  const [cpu, ramTotal, ramAvailable, fsSize, fsAvailable, netIn, netOut, boot, hwmon, zones] = await Promise.all([
+    instant(q.cpu),
+    instant(q.ramTotal),
+    instant(q.ramAvailable),
+    instant(q.fsSize),
+    instant(q.fsAvailable),
+    instant(q.netIn),
+    instant(q.netOut),
+    instant(q.boot),
+    range(q.hwmon),
+    range(q.zones)
+  ]);
+  if (!ramTotal.length && !cpu.length) throw new HttpError(502, `Prometheus has no node exporter data for instance ${card.instance}`);
+  const memTotal = first(ramTotal);
+  const size = first(fsSize);
+  const avail = first(fsAvailable);
+  const bootTime = first(boot);
+  const temperature = pickTemperature(hwmon, zones);
+  const cpuValue = first(cpu);
+  return {
+    info: { hostname: text2(card.name) || String(card.instance).replace(/:\d+$/, "") },
+    uptime: bootTime != null ? Math.max(0, now - bootTime) : null,
+    cpu: cpuValue != null ? Math.round(Math.min(100, Math.max(0, cpuValue)) * 10) / 10 : null,
+    ram: memTotal != null ? { used: toGb(memTotal - (first(ramAvailable) ?? memTotal)), total: toGb(memTotal) } : null,
+    storage: size != null ? { used: toGb(size - (avail ?? 0)), free: toGb(avail), total: toGb(size) } : null,
+    network: { in: Math.round(first(netIn) ?? 0), out: Math.round(first(netOut) ?? 0) },
+    temp: (temperature?.values || []).map(([, v]) => Math.round(Number(v))).filter(Number.isFinite)
+  };
+}
+async function handleServerStatsRequest(params) {
+  const card = findCard(params.card_id);
+  if (card?.type !== SERVER_STATS_TYPE) throw new HttpError(403, `Not a server stats card: ${params.card_id}`);
+  return serverStats(card);
+}
+
 // server/litter.js
 var MAX_CATS = 6;
 var HISTORY_RANGES = ["today", "week", "weight"];
@@ -649,6 +746,26 @@ function demoStorageRequest(params) {
   return { ...card.pool || card.source !== "prometheus" ? DEMO_POOL : DEMO_DISK, updated };
 }
 
+// server/demoServerStats.js
+var MB = 1024 * 1024;
+var drift = (low, high, period, phase = 0) => low + (Math.sin(Date.now() / 1e3 / period + phase) + 1) / 2 * (high - low);
+var round = (value, digits = 1) => Math.round(value * 10 ** digits) / 10 ** digits;
+function demoServerStatsRequest(params) {
+  const card = findCard(params.card_id);
+  if (card?.type !== SERVER_STATS_TYPE) throw new HttpError(403, `Not a server stats card: ${params.card_id}`);
+  const now = Date.now() / 1e3;
+  const temp = Array.from({ length: 11 }, (_, i) => Math.round(52 + 6 * Math.sin((now - (10 - i) * 60) / 300)));
+  return {
+    info: { hostname: card.name || card.instance || "homelab" },
+    uptime: 34 * 86400 + 5 * 3600,
+    cpu: round(drift(12, 46, 90)),
+    ram: { used: round(drift(21, 29, 300, 1)), total: 62.6 },
+    storage: { used: 1204, free: 659, total: 1863 },
+    network: { in: Math.round(drift(2, 38, 45, 2) * MB), out: Math.round(drift(0.5, 6, 60, 3) * MB) },
+    temp
+  };
+}
+
 // server/demoLitter.js
 var DAY_MS2 = 24 * 60 * 60 * 1e3;
 var CYCLE_MS = 25 * 1e3;
@@ -678,13 +795,13 @@ function roles() {
   return map;
 }
 function demoVisits(cat, day, now) {
-  const [, perDay, first] = CAT_SEEDS[cat % CAT_SEEDS.length];
+  const [, perDay, first2] = CAT_SEEDS[cat % CAT_SEEDS.length];
   const dayIndex = Math.round(day / DAY_MS2);
   const count = perDay + ((dayIndex + cat) % 3 === 0 ? 1 : 0);
-  const gap = (22 - first) / count;
+  const gap = (22 - first2) / count;
   return Array.from({ length: count }, (_, i) => {
     const jitter = ((dayIndex * 7 + cat * 13 + i * 29) % 17 / 17 - 0.5) * gap * 0.6;
-    return Math.round(day + (first + i * gap + jitter) * 60 * 60 * 1e3);
+    return Math.round(day + (first2 + i * gap + jitter) * 60 * 60 * 1e3);
   }).filter((t) => t <= now);
 }
 var weightAt = (cat, t) => {
@@ -797,8 +914,8 @@ function setup(ctx2) {
   ctx2.homeassistant.registerEntityIds(getPrinterEntityIds);
   ctx2.homeassistant.registerEntityIds(getLitterEntityIds);
   return {
-    services: { printer: handlePrinterRequest, storage: handleStorageRequest, litterbox: handleLitterRequest },
-    demo: { printer: demoPrinterRequest, storage: demoStorageRequest, litterbox: demoLitterRequest }
+    services: { printer: handlePrinterRequest, storage: handleStorageRequest, promstats: handleServerStatsRequest, litterbox: handleLitterRequest },
+    demo: { printer: demoPrinterRequest, storage: demoStorageRequest, promstats: demoServerStatsRequest, litterbox: demoLitterRequest }
   };
 }
 export {
