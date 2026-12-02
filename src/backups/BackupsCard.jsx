@@ -61,15 +61,14 @@ const BackupsCard = ({ config }) => {
     const empty = !items.length ? 'Add the backups to show in the settings'
         : !data ? (loading ? 'Loading…' : `Couldn't load the backups${error ? `: ${error}` : ''}`) : null;
 
+    // Like the storage card: how full the datastore is as a big number, its usage in the subtitle
     const header = empty ? null : store ? (
-        <span className={`backups-store is-${store.state}`} title={`${store.name}: ${store.detail}`}>
-            <span className="backups-store-label">{store.name}</span>
-            <span className="backups-store-bar" aria-hidden="true">
-                <span style={{ width: `${Math.min(100, store.percent || 0)}%` }} />
-            </span>
-            <span className="backups-store-value">{store.value}</span>
+        <span className={`backups-percent is-${store.state}`} title={`${store.name}: ${store.detail}`}>
+            {store.percent != null ? Math.round(store.percent) : '–'}<small>%</small>
         </span>
     ) : <StatusPill tone={worst.tone}>{worst.label}</StatusPill>;
+    const subtitle = empty ? (loading ? 'Loading…' : 'No data')
+        : [summary(model), store?.usage].filter(Boolean).join(' · ');
 
     const list = (rows) => (
         <ul className="backups-list" style={{ '--list-cols': columns }}>
@@ -81,7 +80,7 @@ const BackupsCard = ({ config }) => {
         <TwoToneBase
             className={`backups-card is-${model.worst}`}
             title={config.title || 'Backups'}
-            subtitle={empty ? (loading ? 'Loading…' : 'No data') : summary(model)}
+            subtitle={subtitle}
             icon={config.icon || 'lu-DatabaseBackup'}
             iconBackground={config.iconBackground || ICON_BACKGROUND}
             iconColor={config.iconColor || '#fff'}

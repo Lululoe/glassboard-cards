@@ -40,10 +40,11 @@ describe('Backups card', () => {
         expect(screen.getByText('14 snapshots')).toBeInTheDocument();
         expect(screen.getByText('108 d ago')).toBeInTheDocument();
         expect(screen.getByText('No backup yet')).toBeInTheDocument();
-        expect(screen.getAllByText('58 %')).toHaveLength(2);
-        expect(screen.getByText('1/3 backups healthy')).toBeInTheDocument();
+        expect(screen.getByText('58 %')).toBeInTheDocument();
+        expect(container.querySelector('.backups-percent').textContent).toBe('58%');
+        expect(screen.getByText('1/3 backups healthy · 580 GB of 1.0 TB used')).toBeInTheDocument();
         expect(screen.getByText('Maintenance')).toBeInTheDocument();
-        expect(container.querySelector('.backups-store.is-ok')).not.toBeNull();
+        expect(container.querySelector('.backups-percent.is-ok')).not.toBeNull();
         expect(container.querySelector('.backups-card.is-stale')).not.toBeNull();
         expect(container.querySelectorAll('.backups-row.is-ok')).toHaveLength(2);
     });

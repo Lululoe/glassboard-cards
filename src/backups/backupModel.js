@@ -82,7 +82,7 @@ export function backupRow(row, now) {
         if (!(row.total > 0) || row.used == null) return { ...base, state: 'unknown', value: '–', detail: withType('No data yet') };
         const percent = (row.used / row.total) * 100;
         const state = percent > row.failAbove ? 'failed' : percent > row.warnAbove ? 'warn' : 'ok';
-        return { ...base, state, percent, value: `${Math.round(percent)} %`, detail: withType(`${formatBytes(row.total - row.used)} free of ${formatBytes(row.total)}`) };
+        return { ...base, state, percent, usage: `${formatBytes(row.used)} of ${formatBytes(row.total)} used`, value: `${Math.round(percent)} %`, detail: withType(`${formatBytes(row.total - row.used)} free of ${formatBytes(row.total)}`) };
     }
 
     const parts = [];

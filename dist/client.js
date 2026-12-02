@@ -1,6 +1,6 @@
-import { jsx as n, Fragment as $, jsxs as c } from "react/jsx-runtime";
+import { jsx as n, Fragment as w, jsxs as c } from "react/jsx-runtime";
 import { forwardRef as Me, createElement as ie, useState as T, useRef as F, useEffect as j, useCallback as Le, useLayoutEffect as Qe } from "react";
-import { usePolling as H, callService as E, BACKGROUND_FAST as Ae, useCardNotice as Je, TwoToneBase as Y, EmptyState as I, Group as U, TextField as M, ListField as Z, setIn as Q, Icon as J, formatRelativeTime as Xe, formatFullTime as ze, chartColor as et, useElementSize as oe, useTheme as tt, BACKGROUND_SLOW as Te, useNow as xe, SegmentedField as he, EntityPicker as me, StatusPill as Pe } from "@glassboard/sdk";
+import { usePolling as K, callService as E, BACKGROUND_FAST as Ae, useCardNotice as Je, TwoToneBase as Z, EmptyState as I, Group as U, TextField as M, ListField as Q, setIn as J, Icon as X, formatRelativeTime as Xe, formatFullTime as ze, chartColor as et, useElementSize as oe, useTheme as tt, BACKGROUND_SLOW as Te, useNow as xe, SegmentedField as he, EntityPicker as me, StatusPill as Pe } from "@glassboard/sdk";
 import { createPortal as at } from "react-dom";
 const pe = {
   running: { kind: "running", label: "Printing" },
@@ -20,7 +20,7 @@ function lt(e) {
   const t = Math.max(1, Math.round(e)), a = Math.floor(t / 60);
   return a === 0 ? `${t}m` : t % 60 ? `${a}h ${t % 60}m` : `${a}h`;
 }
-function ae(e, t = /* @__PURE__ */ new Date()) {
+function ne(e, t = /* @__PURE__ */ new Date()) {
   const a = new Date(e || NaN);
   if (Number.isNaN(a.getTime())) return "";
   const s = a.toLocaleTimeString(void 0, { hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
@@ -32,7 +32,7 @@ function De(e) {
   const t = e.replace(/^paused_/, "").replace(/_/g, " ");
   return t.charAt(0).toUpperCase() + t.slice(1);
 }
-const V = (...e) => e.filter(Boolean).join(" · ");
+const H = (...e) => e.filter(Boolean).join(" · ");
 function Ee(e) {
   const { kind: t } = O(e.status);
   return t === "idle" || t === "offline" ? 0 : t === "finished" ? 100 : Math.min(100, Math.max(0, Math.round(e.progress ?? 0)));
@@ -41,7 +41,7 @@ function Oe(e, t = /* @__PURE__ */ new Date()) {
   const { kind: a } = O(e.status), s = `${Ee(e)}%`, l = lt(e.remaining), i = De(e.stage);
   switch (a) {
     case "running": {
-      const r = ae(e.endTime, t), o = e.status !== "running";
+      const r = ne(e.endTime, t), o = e.status !== "running";
       return {
         big: s,
         time: o && i || (l ? `${l} left` : i || "Printing"),
@@ -51,15 +51,15 @@ function Oe(e, t = /* @__PURE__ */ new Date()) {
     case "paused":
       return { big: s, time: i || "Paused", detail: l ? `${l} still to go` : "" };
     case "failed": {
-      const r = ae(e.changedAt, t);
+      const r = ne(e.changedAt, t);
       return { big: s, time: e.error || i || "Print failed", detail: r ? `Stopped at ${r}` : "" };
     }
     case "finished": {
-      const r = ae(e.endTime, t);
+      const r = ne(e.endTime, t);
       return {
         big: "100%",
         time: r ? `Finished at ${r}` : "Finished",
-        detail: V(e.weight !== null && `${Math.round(e.weight)} g`, e.length !== null && `${e.length} m`)
+        detail: H(e.weight !== null && `${Math.round(e.weight)} g`, e.length !== null && `${e.length} m`)
       };
     }
     case "idle":
@@ -68,7 +68,7 @@ function Oe(e, t = /* @__PURE__ */ new Date()) {
       return { big: "Offline", time: "Can't reach the printer", detail: "" };
   }
 }
-const ge = (e) => V(e.slot, e.empty ? "empty" : e.name, e.active && "in use").replace(/ · /g, ", ");
+const ge = (e) => H(e.slot, e.empty ? "empty" : e.name, e.active && "in use").replace(/ · /g, ", ");
 function it(e) {
   if (!e) return [];
   const { kind: t } = O(e.status), a = e.name || "Printer", s = e.job ? ` ${e.job}` : "", l = t === "paused" && /^paused_/.test(e.stage || "") && e.stage !== "paused_user";
@@ -234,7 +234,7 @@ const Tt = [
   ["path", { d: "m6 6 12 12", key: "d8bk6v" }]
 ], xt = C("x", Tt), Pt = 3e3, Dt = 800, Et = 2500;
 function Ot(e, t) {
-  const { data: a, loading: s, error: l, updatedAt: i, refresh: r } = H(
+  const { data: a, loading: s, error: l, updatedAt: i, refresh: r } = K(
     () => E("printer", { endpoint: "printer", card_id: e }),
     { interval: Pt, backgroundInterval: Ae, enabled: t && e !== void 0, key: String(e) }
   ), [o, d] = T(
@@ -265,7 +265,7 @@ const Bt = "linear-gradient(180deg, #5ee07f, #24b04a)", Rt = 3e3, Ft = {
   paused: "var(--system-orange)",
   failed: "var(--system-red)",
   finished: "var(--system-green)"
-}, W = (e) => e === null ? "–" : `${Math.round(e)}°`, jt = ({ printer: e, run: t }) => {
+}, V = (e) => e === null ? "–" : `${Math.round(e)}°`, jt = ({ printer: e, run: t }) => {
   const [a, s] = T(!1), l = F(
     /** @type {ReturnType<typeof setTimeout>|undefined} */
     void 0
@@ -317,9 +317,9 @@ const Bt = "linear-gradient(180deg, #5ee07f, #24b04a)", Rt = 3e3, Ft = {
     title: ge(t)
   },
   t.entity_id
-)) }), ne = ({ name: e, value: t, target: a = null }) => /* @__PURE__ */ c("div", { className: "printer-tile", children: [
-  /* @__PURE__ */ n("b", { children: W(t) }),
-  /* @__PURE__ */ n("span", { children: a ? `${e} / ${W(a)}` : e })
+)) }), se = ({ name: e, value: t, target: a = null }) => /* @__PURE__ */ c("div", { className: "printer-tile", children: [
+  /* @__PURE__ */ n("b", { children: V(t) }),
+  /* @__PURE__ */ n("span", { children: a ? `${e} / ${V(a)}` : e })
 ] }), It = ({ printer: e }) => {
   const { kind: t } = O(e.status), { big: a, time: s, detail: l } = Oe(e), i = t !== "idle" && t !== "offline", r = i && e.layer && e.totalLayers ? `Layer ${e.layer} of ${e.totalLayers}` : "", o = e.humidity !== null ? `AMS ${e.humidity}%` : "", d = i ? e.job : e.job && `Last print: ${e.job}`;
   return /* @__PURE__ */ c("div", { className: "printer-body", children: [
@@ -333,9 +333,9 @@ const Bt = "linear-gradient(180deg, #5ee07f, #24b04a)", Rt = 3e3, Ft = {
     ] }),
     /* @__PURE__ */ n(je, { printer: e }),
     /* @__PURE__ */ c("div", { className: "printer-temps", children: [
-      /* @__PURE__ */ n(ne, { name: "Nozzle", value: e.nozzle.value, target: e.nozzle.target }),
-      /* @__PURE__ */ n(ne, { name: "Bed", value: e.bed.value, target: e.bed.target }),
-      /* @__PURE__ */ n(ne, { name: "Chamber", value: e.chamber })
+      /* @__PURE__ */ n(se, { name: "Nozzle", value: e.nozzle.value, target: e.nozzle.target }),
+      /* @__PURE__ */ n(se, { name: "Bed", value: e.bed.value, target: e.bed.target }),
+      /* @__PURE__ */ n(se, { name: "Chamber", value: e.chamber })
     ] }),
     /* @__PURE__ */ c("div", { className: "printer-foot", children: [
       /* @__PURE__ */ n(Ie, { printer: e }),
@@ -347,14 +347,14 @@ const Bt = "linear-gradient(180deg, #5ee07f, #24b04a)", Rt = 3e3, Ft = {
   return /* @__PURE__ */ c("div", { className: "printer-body", children: [
     /* @__PURE__ */ c("div", { className: "printer-half-main", children: [
       /* @__PURE__ */ n("b", { children: t }),
-      /* @__PURE__ */ n("span", { children: V(a, s) })
+      /* @__PURE__ */ n("span", { children: H(a, s) })
     ] }),
     /* @__PURE__ */ n(je, { printer: e }),
     /* @__PURE__ */ c("div", { className: "printer-half-foot", children: [
-      /* @__PURE__ */ n("span", { children: V(
-        `Nozzle ${W(e.nozzle.value)}`,
-        `Bed ${W(e.bed.value)}`,
-        `Chamber ${W(e.chamber)}`
+      /* @__PURE__ */ n("span", { children: H(
+        `Nozzle ${V(e.nozzle.value)}`,
+        `Bed ${V(e.bed.value)}`,
+        `Chamber ${V(e.chamber)}`
       ) }),
       /* @__PURE__ */ n(Ie, { printer: e })
     ] })
@@ -364,9 +364,9 @@ const Bt = "linear-gradient(180deg, #5ee07f, #24b04a)", Rt = 3e3, Ft = {
   Je(it(a));
   let r;
   e.printer ? a ? r = t ? /* @__PURE__ */ n(Ut, { printer: a }) : /* @__PURE__ */ n(It, { printer: a }) : r = /* @__PURE__ */ n(I, { message: s ? "Loading…" : `Couldn't load the printer${l ? `: ${l}` : ""}` }) : r = /* @__PURE__ */ n(I, { message: "Choose a printer in the card settings." });
-  const o = a ? O(a.status) : null, d = o && o.kind !== "idle" && o.kind !== "offline", u = o && /* @__PURE__ */ n($, { children: /* @__PURE__ */ n("span", { className: "printer-status", children: V(o.label, t && d && a.job) }) });
+  const o = a ? O(a.status) : null, d = o && o.kind !== "idle" && o.kind !== "offline", u = o && /* @__PURE__ */ n(w, { children: /* @__PURE__ */ n("span", { className: "printer-status", children: H(o.label, t && d && a.job) }) });
   return /* @__PURE__ */ n(
-    Y,
+    Z,
     {
       className: `printer-card${t ? " half" : ""}`,
       title: e.title || a?.name || "3D Printer",
@@ -379,8 +379,8 @@ const Bt = "linear-gradient(180deg, #5ee07f, #24b04a)", Rt = 3e3, Ft = {
     }
   );
 }, Wt = (e) => (Array.isArray(e) ? e : []).map((t) => typeof t == "string" ? { entity_id: t } : t), Vt = ({ config: e, onChange: t }) => {
-  const a = (s) => (l) => t(Q(e, [s], l));
-  return /* @__PURE__ */ c($, { children: [
+  const a = (s) => (l) => t(J(e, [s], l));
+  return /* @__PURE__ */ c(w, { children: [
     /* @__PURE__ */ c(U, { title: "Printer", children: [
       /* @__PURE__ */ n(
         M,
@@ -405,7 +405,7 @@ const Bt = "linear-gradient(180deg, #5ee07f, #24b04a)", Rt = 3e3, Ft = {
       )
     ] }),
     /* @__PURE__ */ n(
-      Z,
+      Q,
       {
         label: "Spools",
         items: Wt(e.trays),
@@ -417,7 +417,7 @@ const Bt = "linear-gradient(180deg, #5ee07f, #24b04a)", Rt = 3e3, Ft = {
     )
   ] });
 }, Ht = ({ updated: e, now: t }) => /* @__PURE__ */ c("span", { className: "stale-note", title: `Last updated ${ze(e)}`, children: [
-  /* @__PURE__ */ n(J, { icon: "lu-Clock3", size: 13 }),
+  /* @__PURE__ */ n(X, { icon: "lu-Clock3", size: 13 }),
   "Updated ",
   Xe(e, t)
 ] }), Kt = ["dots", "solid"], qt = {
@@ -499,7 +499,7 @@ function na(e, t, a = /* @__PURE__ */ new Date()) {
   return !e || !(t > 0) ? !1 : a.getTime() - new Date(e).getTime() > t * 6e4;
 }
 const sa = 180, ve = 28, la = (e, t) => e > 0 ? Math.max(1, Math.min(t, Math.floor((e + ve) / (sa + ve)))) : t, Ue = (e) => e < 5e-3 ? "<1%" : `${Math.round(e * 100)}%`, z = 5;
-function se(e, t, a, s, l) {
+function le(e, t, a, s, l) {
   return e.map(([i, r]) => {
     const o = t + (i + 0.5) * z, d = a + (r + 0.5) * z;
     return l ? `M${o - s} ${d - s}h${2 * s}v${2 * s}h${-2 * s}z` : `M${o - s} ${d}a${s} ${s} 0 1 0 ${2 * s} 0a${s} ${s} 0 1 0 ${-2 * s} 0`;
@@ -515,33 +515,33 @@ function ia(e, t, a, s, l = () => !0) {
     }
   return { base: i, lit: r, twinkle: o };
 }
-function ke({ x: e, y: t, cols: a, rows: s, color: l, seed: i, density: r = 0.3, square: o, free: d, inside: u, title: h, state: m, onPointerEnter: g }) {
-  const p = a * z, y = s * z, v = ia(a, s, i, d ? 0 : m === "active" ? 0.72 : r, u), w = o ? 0 : Math.min(4, p / 2);
-  return /* @__PURE__ */ c("g", { className: `dot-area${d ? " is-free" : ""}${m ? ` is-${m}` : ""}`, style: { color: l }, onPointerEnter: g, children: [
+function ke({ x: e, y: t, cols: a, rows: s, color: l, seed: i, density: r = 0.3, square: o, free: d, inside: u, title: h, state: m, onPointerEnter: f }) {
+  const p = a * z, y = s * z, v = ia(a, s, i, d ? 0 : m === "active" ? 0.72 : r, u), N = o ? 0 : Math.min(4, p / 2);
+  return /* @__PURE__ */ c("g", { className: `dot-area${d ? " is-free" : ""}${m ? ` is-${m}` : ""}`, style: { color: l }, onPointerEnter: f, children: [
     h && /* @__PURE__ */ n("title", { children: h }),
-    !u && /* @__PURE__ */ n("rect", { className: "dot-area-fill", x: e + 0.5, y: t + 0.5, width: p - 1, height: y - 1, rx: w }),
-    /* @__PURE__ */ n("path", { className: "dot-area-base", d: se(v.base, e, t, o ? 0.9 : 0.95, o) }),
-    /* @__PURE__ */ n("path", { className: "dot-area-lit", d: se(v.lit, e, t, o ? 1.3 : 1.35, o) }),
+    !u && /* @__PURE__ */ n("rect", { className: "dot-area-fill", x: e + 0.5, y: t + 0.5, width: p - 1, height: y - 1, rx: N }),
+    /* @__PURE__ */ n("path", { className: "dot-area-base", d: le(v.base, e, t, o ? 0.9 : 0.95, o) }),
+    /* @__PURE__ */ n("path", { className: "dot-area-lit", d: le(v.lit, e, t, o ? 1.3 : 1.35, o) }),
     /* @__PURE__ */ n(
       "path",
       {
         className: "dot-area-twinkle",
-        d: se(v.twinkle, e, t, o ? 1.3 : 1.35, o),
+        d: le(v.twinkle, e, t, o ? 1.3 : 1.35, o),
         style: { animationDelay: `${-((i * 0.73 + e * 0.011) % 3)}s` }
       }
     ),
-    !u && /* @__PURE__ */ n("rect", { className: "dot-area-edge", x: e + 0.5, y: t + 0.5, width: p - 1, height: y - 1, rx: w })
+    !u && /* @__PURE__ */ n("rect", { className: "dot-area-edge", x: e + 0.5, y: t + 0.5, width: p - 1, height: y - 1, rx: N })
   ] });
 }
 const ra = ({ segments: e, total: t, rows: a, format: s = String, active: l = null, onHover: i, className: r = "" }) => {
-  const [{ width: o }, d] = oe(), { style: u } = tt(), h = u === "terminal", m = Math.floor(o / z), g = Jt(e.map((f) => f.size), t, m), p = m - g.reduce((f, k) => f + k, 0), y = Math.floor((o - m * z) / 2), v = a * z, w = g.map((f, k) => g.slice(0, k).reduce((S, _) => S + _, 0));
+  const [{ width: o }, d] = oe(), { style: u } = tt(), h = u === "terminal", m = Math.floor(o / z), f = Jt(e.map((g) => g.size), t, m), p = m - f.reduce((g, k) => g + k, 0), y = Math.floor((o - m * z) / 2), v = a * z, N = f.map((g, k) => f.slice(0, k).reduce((S, _) => S + _, 0));
   return /* @__PURE__ */ n("div", { className: `dot-matrix ${r}`, ref: d, style: { height: v }, children: m > 0 && /* @__PURE__ */ c(
     "svg",
     {
       width: o,
       height: v,
       role: "img",
-      "aria-label": e.map((f) => `${f.name} ${s(f.size)}`).join(", "),
+      "aria-label": e.map((g) => `${g.name} ${s(g.size)}`).join(", "),
       onPointerLeave: i && (() => i(null)),
       children: [
         p > 0 && /* @__PURE__ */ n(
@@ -555,28 +555,28 @@ const ra = ({ segments: e, total: t, rows: a, format: s = String, active: l = nu
             seed: 0,
             square: h,
             free: !0,
-            title: i ? void 0 : `Free ${s(t - e.reduce((f, k) => f + k.size, 0))}`,
+            title: i ? void 0 : `Free ${s(t - e.reduce((g, k) => g + k.size, 0))}`,
             state: l ? "dim" : void 0,
             onPointerEnter: i && (() => i(null))
           }
         ),
-        e.map((f, k) => {
-          const S = y + w[k] * z, _ = f.group || f.name;
-          return g[k] > 0 && /* @__PURE__ */ n(
+        e.map((g, k) => {
+          const S = y + N[k] * z, _ = g.group || g.name;
+          return f[k] > 0 && /* @__PURE__ */ n(
             ke,
             {
               x: S,
               y: 0,
-              cols: g[k],
+              cols: f[k],
               rows: a,
-              color: f.color,
+              color: g.color,
               seed: k + 1,
               square: h,
-              title: i ? void 0 : `${f.name} ${s(f.size)}`,
+              title: i ? void 0 : `${g.name} ${s(g.size)}`,
               state: l == null ? void 0 : l === _ ? "active" : "dim",
               onPointerEnter: i && (() => i(_))
             },
-            f.name
+            g.name
           );
         })
       ]
@@ -595,15 +595,15 @@ const ra = ({ segments: e, total: t, rows: a, format: s = String, active: l = nu
       onPointerLeave: i && (() => i(null)),
       children: [
         e.map((h) => {
-          const m = h.group || h.name, g = l == null ? "" : l === m ? " is-active" : " is-dim";
+          const m = h.group || h.name, f = l == null ? "" : l === m ? " is-active" : " is-dim";
           return /* @__PURE__ */ n(
             "span",
             {
-              className: `solid-bar-segment${g}`,
+              className: `solid-bar-segment${f}`,
               style: { "--cat": h.color, flexGrow: h.size },
               title: i ? void 0 : `${h.name} ${s(h.size)}`,
               onPointerEnter: i && (() => i(m)),
-              children: u && r * h.size / t >= oa && /* @__PURE__ */ c($, { children: [
+              children: u && r * h.size / t >= oa && /* @__PURE__ */ c(w, { children: [
                 /* @__PURE__ */ n("b", { children: h.name }),
                 /* @__PURE__ */ n("small", { children: s(h.size) })
               ] })
@@ -625,7 +625,7 @@ const ra = ({ segments: e, total: t, rows: a, format: s = String, active: l = nu
   );
 }, da = ({ variant: e, segments: t, total: a, rows: s, height: l, format: i, active: r, onHover: o }) => e === "solid" ? /* @__PURE__ */ n(ca, { segments: t, total: a, height: l, format: i, active: r, onHover: o }) : /* @__PURE__ */ n(ra, { segments: t, total: a, rows: s, format: i, active: r, onHover: o }), ua = 60 * 1e3, Ge = ["prometheus", "homeassistant"];
 function ha(e, t) {
-  const a = Ge.includes(t) && e !== void 0, { data: s, loading: l, error: i } = H(
+  const a = Ge.includes(t) && e !== void 0, { data: s, loading: l, error: i } = K(
     () => E("storage", { card_id: e }),
     { interval: ua, backgroundInterval: Te, enabled: a, key: `${e}|${t}` }
   );
@@ -640,13 +640,13 @@ const ma = "linear-gradient(180deg, #8e9bff, #5a5ce6)", pa = { half: 6, 1: 10, 2
   const [t, a] = T(
     /** @type {string|null} */
     null
-  ), [{ width: s }, l] = oe(), i = Ge.includes(e.source), { volume: r, loading: o, error: d } = ha(e.id, e.source), u = Qt(i ? r : void 0), h = Zt(e), m = Kt.includes(e.bar) ? e.bar : "dots", g = h === "half", [p, y] = Ne[h] || Ne[1], v = la(s, y), w = p * v, f = xe(), k = na(u.updated, e.staleAfter ?? ga, f), S = `${R(u.used)} of ${R(u.total)} used`, _ = g ? u.categories : Xt(u.categories, w), X = Object.fromEntries(_.flatMap((N) => (N.members || [N.name]).map((Ze) => [Ze, N.name]))), ee = u.categories.map((N) => ({ ...N, group: X[N.name] })), b = _.find((N) => N.name === t), L = i && !r, te = L ? o ? "Loading…" : "No data" : b ? /* @__PURE__ */ n(fa, { item: b }) : k ? /* @__PURE__ */ n(Ht, { updated: u.updated, now: f }) : S;
+  ), [{ width: s }, l] = oe(), i = Ge.includes(e.source), { volume: r, loading: o, error: d } = ha(e.id, e.source), u = Qt(i ? r : void 0), h = Zt(e), m = Kt.includes(e.bar) ? e.bar : "dots", f = h === "half", [p, y] = Ne[h] || Ne[1], v = la(s, y), N = p * v, g = xe(), k = na(u.updated, e.staleAfter ?? ga, g), S = `${R(u.used)} of ${R(u.total)} used`, _ = f ? u.categories : Xt(u.categories, N), ee = Object.fromEntries(_.flatMap(($) => ($.members || [$.name]).map((Ze) => [Ze, $.name]))), te = u.categories.map(($) => ({ ...$, group: ee[$.name] })), b = _.find(($) => $.name === t), L = i && !r, ae = L ? o ? "Loading…" : "No data" : b ? /* @__PURE__ */ n(fa, { item: b }) : k ? /* @__PURE__ */ n(Ht, { updated: u.updated, now: g }) : S;
   return /* @__PURE__ */ n(
-    Y,
+    Z,
     {
       className: `storage-card storage-twotone storage-${m} size-${h}${t ? " has-active" : ""}`,
       title: e.title || "Storage",
-      subtitle: te,
+      subtitle: ae,
       icon: e.icon || "lu-HardDrive",
       iconBackground: e.iconBackground || ma,
       iconColor: e.iconColor || "#fff",
@@ -654,12 +654,12 @@ const ma = "linear-gradient(180deg, #8e9bff, #5a5ce6)", pa = { half: 6, 1: 10, 2
         u.percent,
         /* @__PURE__ */ n("small", { children: "%" })
       ] }),
-      children: L ? /* @__PURE__ */ n(I, { message: o ? "Loading…" : `Couldn't load the storage${d ? `: ${d}` : ""}` }) : /* @__PURE__ */ c($, { children: [
+      children: L ? /* @__PURE__ */ n(I, { message: o ? "Loading…" : `Couldn't load the storage${d ? `: ${d}` : ""}` }) : /* @__PURE__ */ c(w, { children: [
         /* @__PURE__ */ n(
           da,
           {
             variant: m,
-            segments: ee,
+            segments: te,
             total: u.total,
             rows: pa[h],
             height: ba[h],
@@ -668,7 +668,7 @@ const ma = "linear-gradient(180deg, #8e9bff, #5a5ce6)", pa = { half: 6, 1: 10, 2
             onHover: a
           }
         ),
-        g ? /* @__PURE__ */ c("p", { className: "storage-caption", children: [
+        f ? /* @__PURE__ */ c("p", { className: "storage-caption", children: [
           /* @__PURE__ */ c("span", { children: [
             R(u.free),
             " free"
@@ -677,23 +677,23 @@ const ma = "linear-gradient(180deg, #8e9bff, #5a5ce6)", pa = { half: 6, 1: 10, 2
             ea(u.categories)?.name,
             " is largest"
           ] })
-        ] }) : /* @__PURE__ */ n("ul", { ref: l, className: "storage-list", style: { "--list-cols": v }, onPointerLeave: () => a(null), children: _.map((N) => /* @__PURE__ */ c(
+        ] }) : /* @__PURE__ */ n("ul", { ref: l, className: "storage-list", style: { "--list-cols": v }, onPointerLeave: () => a(null), children: _.map(($) => /* @__PURE__ */ c(
           "li",
           {
-            style: { "--cat": N.color },
-            className: t === N.name ? "is-active" : void 0,
+            style: { "--cat": $.color },
+            className: t === $.name ? "is-active" : void 0,
             tabIndex: 0,
-            onPointerEnter: () => a(N.name),
-            onFocus: () => a(N.name),
+            onPointerEnter: () => a($.name),
+            onFocus: () => a($.name),
             onBlur: () => a(null),
             children: [
               /* @__PURE__ */ n("span", { className: "storage-list-dot" }),
-              /* @__PURE__ */ n("span", { className: "storage-list-name", children: N.name }),
-              /* @__PURE__ */ n("span", { className: "storage-list-share", children: Ue(N.share) }),
-              /* @__PURE__ */ n("span", { className: "storage-list-size", children: R(N.size) })
+              /* @__PURE__ */ n("span", { className: "storage-list-name", children: $.name }),
+              /* @__PURE__ */ n("span", { className: "storage-list-share", children: Ue($.share) }),
+              /* @__PURE__ */ n("span", { className: "storage-list-size", children: R($.size) })
             ]
           },
-          N.name
+          $.name
         )) })
       ] })
     }
@@ -702,8 +702,8 @@ const ma = "linear-gradient(180deg, #8e9bff, #5a5ce6)", pa = { half: 6, 1: 10, 2
   { value: "prometheus", label: "Prometheus" },
   { value: "homeassistant", label: "Home Assistant" }
 ], We = (e) => Array.isArray(e) ? e.join(", ") : e, Na = (e) => (Array.isArray(e) ? e : []).map((t) => ({ ...t, entities: We(t?.entities ?? t?.entity) })), $a = ({ config: e, onChange: t }) => {
-  const a = (l) => (i) => t(Q(e, [l], i)), s = typeof e.total == "number" ? String(e.total) : e.total;
-  return /* @__PURE__ */ c($, { children: [
+  const a = (l) => (i) => t(J(e, [l], i)), s = typeof e.total == "number" ? String(e.total) : e.total;
+  return /* @__PURE__ */ c(w, { children: [
     /* @__PURE__ */ c(U, { title: "Card", children: [
       /* @__PURE__ */ n(M, { label: "Title", value: e.title, onChange: a("title"), placeholder: "Storage" }),
       /* @__PURE__ */ n(
@@ -719,7 +719,7 @@ const ma = "linear-gradient(180deg, #8e9bff, #5a5ce6)", pa = { half: 6, 1: 10, 2
     ] }),
     /* @__PURE__ */ c(U, { title: "Data", description: "Where the sizes come from. Until one is picked, the card shows sample data.", children: [
       /* @__PURE__ */ n(he, { label: "Source", value: e.source, options: ka, onChange: a("source") }),
-      e.source === "prometheus" && /* @__PURE__ */ c($, { children: [
+      e.source === "prometheus" && /* @__PURE__ */ c(w, { children: [
         /* @__PURE__ */ n(
           M,
           {
@@ -742,7 +742,7 @@ const ma = "linear-gradient(180deg, #8e9bff, #5a5ce6)", pa = { half: 6, 1: 10, 2
         ),
         /* @__PURE__ */ n(M, { label: "Mount", value: e.mount, onChange: a("mount"), placeholder: "/" })
       ] }),
-      e.source === "homeassistant" && /* @__PURE__ */ c($, { children: [
+      e.source === "homeassistant" && /* @__PURE__ */ c(w, { children: [
         /* @__PURE__ */ n(
           M,
           {
@@ -766,7 +766,7 @@ const ma = "linear-gradient(180deg, #8e9bff, #5a5ce6)", pa = { half: 6, 1: 10, 2
       ] })
     ] }),
     e.source === "homeassistant" && /* @__PURE__ */ n(
-      Z,
+      Q,
       {
         label: "Categories",
         items: Na(e.categories),
@@ -845,7 +845,7 @@ function Ma(e) {
     (!t || s > t.time) && (t = { time: s, index: a.index });
   })), t;
 }
-function K(e) {
+function q(e) {
   const t = new Date(e);
   return (t.getHours() * 3600 + t.getMinutes() * 60 + t.getSeconds()) / 86400;
 }
@@ -867,8 +867,8 @@ const La = ({ cats: e, history: t, now: a }) => /* @__PURE__ */ c("div", { class
         /* @__PURE__ */ n("span", { className: "lb-grid", style: { left: "25%" } }),
         /* @__PURE__ */ n("span", { className: "lb-grid", style: { left: "50%" } }),
         /* @__PURE__ */ n("span", { className: "lb-grid", style: { left: "75%" } }),
-        l.map((i, r) => /* @__PURE__ */ n("span", { className: "lb-lane-visit", style: { left: `${K(i) * 100}%` }, children: /* @__PURE__ */ n("span", { className: "lb-lane-time", children: A(i) }) }, `${i}-${r}`)),
-        /* @__PURE__ */ n("span", { className: "lb-now", style: { left: `${K(a) * 100}%` } })
+        l.map((i, r) => /* @__PURE__ */ n("span", { className: "lb-lane-visit", style: { left: `${q(i) * 100}%` }, children: /* @__PURE__ */ n("span", { className: "lb-lane-time", children: A(i) }) }, `${i}-${r}`)),
+        /* @__PURE__ */ n("span", { className: "lb-now", style: { left: `${q(a) * 100}%` } })
       ] })
     ] }, s.index);
   }) }),
@@ -897,7 +897,7 @@ const La = ({ cats: e, history: t, now: a }) => /* @__PURE__ */ c("div", { class
     /* @__PURE__ */ n("span", { className: "lb-day-name", children: r(d) })
   ] }, d)) });
 }, za = ({ cats: e, history: t }) => /* @__PURE__ */ n("div", { className: "lb-chart lb-weight", children: e.map((a) => {
-  const s = t?.cats?.find((p) => p.index === a.index)?.points || [], l = Ke(s), i = s.map((p) => p.v), r = i.length ? Math.min(...i) : 0, o = i.length ? Math.max(...i) : 1, d = Math.max((o - r) * 0.15, 0.05), u = s[0]?.t ?? 0, h = s[s.length - 1]?.t ?? 1, m = (p) => h > u ? (p - u) / (h - u) * 100 : 50, g = (p) => 100 - (p - (r - d)) / (o - r + d * 2) * 100;
+  const s = t?.cats?.find((p) => p.index === a.index)?.points || [], l = Ke(s), i = s.map((p) => p.v), r = i.length ? Math.min(...i) : 0, o = i.length ? Math.max(...i) : 1, d = Math.max((o - r) * 0.15, 0.05), u = s[0]?.t ?? 0, h = s[s.length - 1]?.t ?? 1, m = (p) => h > u ? (p - u) / (h - u) * 100 : 50, f = (p) => 100 - (p - (r - d)) / (o - r + d * 2) * 100;
   return /* @__PURE__ */ c("div", { className: "lb-weight-cat", style: (
     /** @type {import('react').CSSProperties} */
     { "--cat": a.color }
@@ -911,15 +911,15 @@ const La = ({ cats: e, history: t, now: a }) => /* @__PURE__ */ c("div", { class
     ] }),
     s.length > 1 ? /* @__PURE__ */ c("div", { className: "lb-weight-plot", children: [
       /* @__PURE__ */ c("span", { className: "lb-weight-scale", "aria-hidden": "true", children: [
-        /* @__PURE__ */ n("span", { style: { top: `${g(o)}%` }, children: x(o) }),
-        o !== r && /* @__PURE__ */ n("span", { style: { top: `${g(r)}%` }, children: x(r) })
+        /* @__PURE__ */ n("span", { style: { top: `${f(o)}%` }, children: x(o) }),
+        o !== r && /* @__PURE__ */ n("span", { style: { top: `${f(r)}%` }, children: x(r) })
       ] }),
-      /* @__PURE__ */ n("svg", { viewBox: "0 0 100 100", preserveAspectRatio: "none", role: "img", "aria-label": `${a.name}'s weight over 30 days, from ${x(s[0].v, a.weight_unit)} to ${x(s[s.length - 1].v, a.weight_unit)}`, children: /* @__PURE__ */ n("polyline", { points: s.map((p) => `${m(p.t).toFixed(2)},${g(p.v).toFixed(2)}`).join(" "), vectorEffect: "non-scaling-stroke" }) })
+      /* @__PURE__ */ n("svg", { viewBox: "0 0 100 100", preserveAspectRatio: "none", role: "img", "aria-label": `${a.name}'s weight over 30 days, from ${x(s[0].v, a.weight_unit)} to ${x(s[s.length - 1].v, a.weight_unit)}`, children: /* @__PURE__ */ n("polyline", { points: s.map((p) => `${m(p.t).toFixed(2)},${f(p.v).toFixed(2)}`).join(" "), vectorEffect: "non-scaling-stroke" }) })
     ] }) : /* @__PURE__ */ n("div", { className: "lb-chart-empty", children: t ? "No weights in the last 30 days" : "Loading…" })
   ] }, a.index);
 }) }), Ta = 5e3, xa = { today: 6e4, week: 5 * 6e4, weight: 10 * 6e4 }, Pa = 800, Da = 4e3;
 function Ea(e, t) {
-  const { data: a, loading: s, error: l, updatedAt: i, refresh: r } = H(
+  const { data: a, loading: s, error: l, updatedAt: i, refresh: r } = K(
     () => E("litterbox", { endpoint: "litterbox", card_id: e }),
     { interval: Ta, backgroundInterval: Ae, enabled: t && e !== void 0, key: String(e) }
   ), [o, d] = T(
@@ -941,11 +941,11 @@ function Ea(e, t) {
     };
   }
   const m = Le(async (p, y = {}, v = null) => {
-    v && d((w) => ({ ...w?.until > Date.now() ? w : {}, ...v, until: Date.now() + Da }));
+    v && d((N) => ({ ...N?.until > Date.now() ? N : {}, ...v, until: Date.now() + Da }));
     try {
       await E("litterbox", { endpoint: "litterbox_action", card_id: e, action: p, ...y }), clearTimeout(u.current), u.current = setTimeout(r, Pa);
-    } catch (w) {
-      console.error(`Litter box ${p}:`, w), d(null);
+    } catch (N) {
+      console.error(`Litter box ${p}:`, N), d(null);
     }
   }, [e, r]);
   return { box: h, loading: s && !a, error: a ? null : l, run: {
@@ -957,7 +957,7 @@ function Ea(e, t) {
   } };
 }
 function re(e, t, a) {
-  const { data: s, loading: l, error: i } = H(
+  const { data: s, loading: l, error: i } = K(
     () => E("litterbox", { endpoint: "litterbox_history", card_id: e, range: t }),
     { interval: xa[t] || 6e4, enabled: a && e !== void 0, key: `${e}|${t}` }
   );
@@ -978,7 +978,7 @@ const Oa = 4e3, Ba = [["today", "Today"], ["week", "7 days"], ["weight", "Weight
   ), r = F(
     /** @type {HTMLButtonElement|null} */
     null
-  ), o = F(!1), [d, u] = T(t.length ? "today" : null), [h, m] = T(!1), [g, p] = T(() => Date.now()), { history: y } = re(a, d || "today", !!d), v = y?.range === d ? y : null, w = re(a, "weight", t.length > 0).history, f = ce(e), k = de(e);
+  ), o = F(!1), [d, u] = T(t.length ? "today" : null), [h, m] = T(!1), [f, p] = T(() => Date.now()), { history: y } = re(a, d || "today", !!d), v = y?.range === d ? y : null, N = re(a, "weight", t.length > 0).history, g = ce(e), k = de(e);
   j(() => {
     const b = setInterval(() => p(Date.now()), 6e4);
     return () => clearInterval(b);
@@ -1003,7 +1003,7 @@ const Oa = 4e3, Ba = [["today", "Today"], ["week", "7 days"], ["weight", "Weight
       return;
     }
     m(!1), s.reset();
-  }, _ = [f.text, e.last_seen ? `last seen ${A(e.last_seen)}` : null].filter(Boolean).join(" · "), X = e.clean_delay || e.globe_light || e.panel_lock !== null || e.sleep, ee = e.hopper || e.firmware || e.last_seen;
+  }, _ = [g.text, e.last_seen ? `last seen ${A(e.last_seen)}` : null].filter(Boolean).join(" · "), ee = e.clean_delay || e.globe_light || e.panel_lock !== null || e.sleep, te = e.hopper || e.firmware || e.last_seen;
   return at(
     /* @__PURE__ */ n(
       "dialog",
@@ -1029,7 +1029,7 @@ const Oa = 4e3, Ba = [["today", "Today"], ["week", "7 days"], ["weight", "Weight
         children: /* @__PURE__ */ c("div", { className: `lb-panel${d ? "" : " single"}`, children: [
           /* @__PURE__ */ n("div", { className: "lb-grabber", "aria-hidden": "true" }),
           /* @__PURE__ */ c("header", { className: "lb-head", children: [
-            /* @__PURE__ */ n("span", { className: "lb-head-icon", "aria-hidden": "true", children: /* @__PURE__ */ n(J, { icon: "mdi:cat", size: 22 }) }),
+            /* @__PURE__ */ n("span", { className: "lb-head-icon", "aria-hidden": "true", children: /* @__PURE__ */ n(X, { icon: "mdi:cat", size: 22 }) }),
             /* @__PURE__ */ c("div", { className: "lb-head-titles", children: [
               /* @__PURE__ */ n("h2", { id: "lb-dialog-title", className: "lb-head-title", children: e.name }),
               /* @__PURE__ */ n("div", { className: "lb-head-sub", children: _ })
@@ -1044,13 +1044,13 @@ const Oa = 4e3, Ba = [["today", "Today"], ["week", "7 days"], ["weight", "Weight
                   /** @type {import('react').CSSProperties} */
                   { "--cat": b.color }
                 ), children: b.name }, b.index)) }),
-                v ? d === "today" ? /* @__PURE__ */ n(La, { cats: t, history: v, now: g }) : d === "week" ? /* @__PURE__ */ n(Aa, { cats: t, history: v }) : /* @__PURE__ */ n(za, { cats: t, history: v }) : /* @__PURE__ */ n("div", { className: "lb-chart-empty", children: "Loading…" }),
+                v ? d === "today" ? /* @__PURE__ */ n(La, { cats: t, history: v, now: f }) : d === "week" ? /* @__PURE__ */ n(Aa, { cats: t, history: v }) : /* @__PURE__ */ n(za, { cats: t, history: v }) : /* @__PURE__ */ n("div", { className: "lb-chart-empty", children: "Loading…" }),
                 /* @__PURE__ */ n("div", { className: "lb-viewer-note", children: Ra[d] })
               ] })
             ] }),
             /* @__PURE__ */ c("div", { className: "lb-side", children: [
               /* @__PURE__ */ c("div", { className: "lb-side-scroll", children: [
-                (e.waste !== null || e.litter !== null) && /* @__PURE__ */ c($, { children: [
+                (e.waste !== null || e.litter !== null) && /* @__PURE__ */ c(w, { children: [
                   /* @__PURE__ */ n("div", { className: "lb-section", children: "Levels" }),
                   e.waste !== null && /* @__PURE__ */ c("div", { className: `lb-part ${ue(e.waste)}`, children: [
                     /* @__PURE__ */ n("span", { className: "lb-part-name", children: "Waste drawer" }),
@@ -1071,10 +1071,10 @@ const Oa = 4e3, Ba = [["today", "Today"], ["week", "7 days"], ["weight", "Weight
                     /* @__PURE__ */ n("div", { className: "lb-bar", children: /* @__PURE__ */ n("div", { style: { width: `${e.litter}%` } }) })
                   ] })
                 ] }),
-                t.length > 0 && /* @__PURE__ */ c($, { children: [
+                t.length > 0 && /* @__PURE__ */ c(w, { children: [
                   /* @__PURE__ */ n("div", { className: "lb-section", children: "Cats" }),
                   t.map((b) => {
-                    const L = Ke(w?.cats?.find((te) => te.index === b.index)?.points);
+                    const L = Ke(N?.cats?.find((ae) => ae.index === b.index)?.points);
                     return /* @__PURE__ */ c("div", { className: "lb-cat-line", style: (
                       /** @type {import('react').CSSProperties} */
                       { "--cat": b.color }
@@ -1087,7 +1087,7 @@ const Oa = 4e3, Ba = [["today", "Today"], ["week", "7 days"], ["weight", "Weight
                     ] }, b.index);
                   })
                 ] }),
-                X && /* @__PURE__ */ c($, { children: [
+                ee && /* @__PURE__ */ c(w, { children: [
                   /* @__PURE__ */ n("div", { className: "lb-section", children: "Settings" }),
                   e.clean_delay && e.clean_delay.options.length > 0 && /* @__PURE__ */ n(D, { icon: /* @__PURE__ */ n(ye, { size: 18, "aria-hidden": "true" }), name: "Clean after", children: /* @__PURE__ */ n(we, { label: "Clean after", select: e.clean_delay, onChange: s.setCleanDelay, format: Fa }) }),
                   e.globe_light && e.globe_light.options.length > 0 && /* @__PURE__ */ n(D, { icon: /* @__PURE__ */ n(Re, { size: 18, "aria-hidden": "true" }), name: "Globe light", children: /* @__PURE__ */ n(we, { label: "Globe light", select: e.globe_light, onChange: s.setGlobeLight, format: _e }) }),
@@ -1109,7 +1109,7 @@ const Oa = 4e3, Ba = [["today", "Today"], ["week", "7 days"], ["weight", "Weight
                     A(e.sleep.end)
                   ] }) })
                 ] }),
-                ee && /* @__PURE__ */ c($, { children: [
+                te && /* @__PURE__ */ c(w, { children: [
                   /* @__PURE__ */ n("div", { className: "lb-section", children: "Device" }),
                   e.hopper && /* @__PURE__ */ n(D, { icon: /* @__PURE__ */ n(Lt, { size: 18, "aria-hidden": "true" }), name: "Hopper", children: /* @__PURE__ */ n("span", { className: "lb-set-value", children: _e(e.hopper) }) }),
                   e.firmware && /* @__PURE__ */ n(D, { icon: /* @__PURE__ */ n(pt, { size: 18, "aria-hidden": "true" }), name: "Firmware", children: /* @__PURE__ */ n("span", { className: `lb-set-value${e.firmware.update ? " lb-update" : ""}`, children: e.firmware.update ? `Update to ${e.firmware.latest || "new version"}` : e.firmware.installed ? `${e.firmware.installed} · up to date` : "Up to date" }) }),
@@ -1119,7 +1119,7 @@ const Oa = 4e3, Ba = [["today", "Today"], ["week", "7 days"], ["weight", "Weight
               /* @__PURE__ */ n("div", { className: "lb-primary", children: /* @__PURE__ */ c("div", { className: `lb-actions${e.resettable ? "" : " single"}`, children: [
                 /* @__PURE__ */ c("button", { type: "button", className: "button-reset lb-action accent", disabled: k || e.state === "unavailable", onClick: s.clean, children: [
                   /* @__PURE__ */ n(Fe, { size: 18, "aria-hidden": "true" }),
-                  k ? `${f.text}…` : "Clean now"
+                  k ? `${g.text}…` : "Clean now"
                 ] }),
                 e.resettable && /* @__PURE__ */ c("button", { type: "button", className: `button-reset lb-action${h ? " confirm" : ""}`, onClick: S, children: [
                   /* @__PURE__ */ n(Ct, { size: 18, "aria-hidden": "true" }),
@@ -1165,7 +1165,7 @@ const Oa = 4e3, Ba = [["today", "Today"], ["week", "7 days"], ["weight", "Weight
   ].filter(Boolean);
   return t.length ? /* @__PURE__ */ n("div", { className: "lb-levels", children: t }) : null;
 }, Ga = ({ cats: e, today: t, now: a }) => {
-  const s = `${K(a) * 100}%`;
+  const s = `${q(a) * 100}%`;
   return /* @__PURE__ */ c("div", { className: "lb-timelines", style: (
     /** @type {import('react').CSSProperties} */
     { "--rows": e.length }
@@ -1179,7 +1179,7 @@ const Oa = 4e3, Ba = [["today", "Today"], ["week", "7 days"], ["weight", "Weight
       ), children: [
         /* @__PURE__ */ n("b", { className: "lb-cat-name", children: l.name }),
         /* @__PURE__ */ c("div", { className: "lb-track", role: "img", "aria-label": `${l.name}: ${i.length ? i.map(A).join(", ") : "no visits yet"} today`, children: [
-          i.map((r, o) => /* @__PURE__ */ n("span", { className: "lb-visit", style: { left: `${K(r) * 100}%` } }, `${r}-${o}`)),
+          i.map((r, o) => /* @__PURE__ */ n("span", { className: "lb-visit", style: { left: `${q(r) * 100}%` } }, `${r}-${o}`)),
           /* @__PURE__ */ n("span", { className: "lb-now", style: { left: s } })
         ] }),
         /* @__PURE__ */ n("span", { className: "lb-cat-count", children: l.visits !== null ? `${l.visits} ${l.visits === 1 ? "visit" : "visits"}` : "" })
@@ -1208,15 +1208,15 @@ const Oa = 4e3, Ba = [["today", "Today"], ["week", "7 days"], ["weight", "Weight
     }
   );
 }, Se = "mdi:cat", Va = "linear-gradient(180deg, #d58cf7, #9b3fd6)", Ha = { "": "var(--system-purple)", warn: "var(--system-orange)", bad: "var(--system-red)" }, Ka = ({ config: e }) => {
-  const t = e.tileSize === "quarter" || e.tileSize === "half" ? e.tileSize : "full", { box: a, loading: s, error: l, run: i } = Ea(e.id, !!e.entity_id), r = Ca(a?.cats), { history: o } = re(e.id, "today", !!a && r.some((f) => f.visits !== null) && t !== "quarter"), [d, u] = T(!1), [h, m] = T(() => Date.now());
+  const t = e.tileSize === "quarter" || e.tileSize === "half" ? e.tileSize : "full", { box: a, loading: s, error: l, run: i } = Ea(e.id, !!e.entity_id), r = Ca(a?.cats), { history: o } = re(e.id, "today", !!a && r.some((g) => g.visits !== null) && t !== "quarter"), [d, u] = T(!1), [h, m] = T(() => Date.now());
   j(() => {
     if (t !== "full") return;
-    const f = setInterval(() => m(Date.now()), 6e4);
-    return () => clearInterval(f);
+    const g = setInterval(() => m(Date.now()), 6e4);
+    return () => clearInterval(g);
   }, [t]);
-  const g = a ? ce(a) : null, p = d && a && /* @__PURE__ */ n(ja, { box: a, cats: r, cardId: e.id, run: i, onClose: () => u(!1) });
+  const f = a ? ce(a) : null, p = d && a && /* @__PURE__ */ n(ja, { box: a, cats: r, cardId: e.id, run: i, onClose: () => u(!1) });
   if (t === "quarter") {
-    const f = e.title || a?.name || "Litter box", k = a ? ue(a.waste) : "", S = a ? de(a) : !1, _ = a ? S || g.level === "bad" || a.waste === null ? g.text : `Drawer ${Math.round(a.waste)}%` : s ? "Loading…" : "Unavailable";
+    const g = e.title || a?.name || "Litter box", k = a ? ue(a.waste) : "", S = a ? de(a) : !1, _ = a ? S || f.level === "bad" || a.waste === null ? f.text : `Drawer ${Math.round(a.waste)}%` : s ? "Loading…" : "Unavailable";
     return /* @__PURE__ */ c("div", { className: "ha-control-card litterbox-tile", children: [
       /* @__PURE__ */ c("div", { className: `ha-tile has-dialog ${S ? "on" : "off"}`, children: [
         /* @__PURE__ */ n(
@@ -1225,7 +1225,7 @@ const Oa = 4e3, Ba = [["today", "Today"], ["week", "7 days"], ["weight", "Weight
             type: "button",
             className: "button-reset ha-tile-open",
             "aria-haspopup": "dialog",
-            "aria-label": `${f}, ${_}. Show details`,
+            "aria-label": `${g}, ${_}. Show details`,
             disabled: !a,
             onClick: () => u(!0)
           }
@@ -1239,14 +1239,14 @@ const Oa = 4e3, Ba = [["today", "Today"], ["week", "7 days"], ["weight", "Weight
               /** @type {import('react').CSSProperties} */
               { "--p": a?.waste ?? 0, "--c": Ha[k] }
             ),
-            "aria-label": `${f}: clean now`,
+            "aria-label": `${g}: clean now`,
             disabled: !a || S,
             onClick: i.clean,
-            children: /* @__PURE__ */ n(J, { icon: e.icon || Se, size: 18 })
+            children: /* @__PURE__ */ n(X, { icon: e.icon || Se, size: 18 })
           }
         ),
         /* @__PURE__ */ c("div", { className: "ha-tile-content", children: [
-          /* @__PURE__ */ n("div", { className: "ha-tile-name", title: f, children: f }),
+          /* @__PURE__ */ n("div", { className: "ha-tile-name", title: g, children: g }),
           /* @__PURE__ */ n("div", { className: "ha-tile-state", children: _ })
         ] })
       ] }),
@@ -1257,21 +1257,21 @@ const Oa = 4e3, Ba = [["today", "Today"], ["week", "7 days"], ["weight", "Weight
   if (!e.entity_id) y = /* @__PURE__ */ n(I, { message: "Choose the litter box's vacuum entity in the card settings." });
   else if (!a) y = /* @__PURE__ */ n(I, { message: s ? "Loading…" : `Couldn't load the litter box${l ? `: ${l}` : ""}` });
   else {
-    const f = t === "full" && r.some((k) => k.visits !== null);
-    y = /* @__PURE__ */ c($, { children: [
+    const g = t === "full" && r.some((k) => k.visits !== null);
+    y = /* @__PURE__ */ c(w, { children: [
       /* @__PURE__ */ n(Ia, { box: a, cats: r, today: o }),
       /* @__PURE__ */ n(Ua, { box: a }),
-      f && /* @__PURE__ */ n(Ga, { cats: r.filter((k) => k.visits !== null), today: o, now: h })
+      g && /* @__PURE__ */ n(Ga, { cats: r.filter((k) => k.visits !== null), today: o, now: h })
     ] });
   }
-  const v = a ? He(r) : null, w = a ? [g.text, a.last_seen ? `last seen ${A(a.last_seen)}` : v !== null ? `${v} visits today` : null].filter(Boolean).join(" · ") : void 0;
-  return /* @__PURE__ */ c($, { children: [
+  const v = a ? He(r) : null, N = a ? [f.text, a.last_seen ? `last seen ${A(a.last_seen)}` : v !== null ? `${v} visits today` : null].filter(Boolean).join(" · ") : void 0;
+  return /* @__PURE__ */ c(w, { children: [
     /* @__PURE__ */ n(
-      Y,
+      Z,
       {
-        className: `litterbox-card size-${t} status-${g?.level || "none"}`,
+        className: `litterbox-card size-${t} status-${f?.level || "none"}`,
         title: e.title || a?.name || "Litter box",
-        subtitle: w,
+        subtitle: N,
         icon: e.icon || Se,
         iconBackground: e.iconBackground || Va,
         iconColor: e.iconColor || "#fff",
@@ -1303,8 +1303,8 @@ const Oa = 4e3, Ba = [["today", "Today"], ["week", "7 days"], ["weight", "Weight
     a[l] || (a[l] = i.replace("<p>", s));
   return a;
 }, Ya = ({ config: e, onChange: t }) => {
-  const a = (s) => (l) => t(Q(e, [s], l));
-  return /* @__PURE__ */ c($, { children: [
+  const a = (s) => (l) => t(J(e, [s], l));
+  return /* @__PURE__ */ c(w, { children: [
     /* @__PURE__ */ c(U, { title: "Litter box", children: [
       /* @__PURE__ */ n(
         me,
@@ -1322,7 +1322,7 @@ const Oa = 4e3, Ba = [["today", "Today"], ["week", "7 days"], ["weight", "Weight
     ] }),
     /* @__PURE__ */ n(U, { title: "Entities", description: "Optional entities of the litter box. Those left empty are hidden.", children: Ye.map(({ key: s, label: l, domains: i, pattern: r }) => /* @__PURE__ */ n(me, { label: l, domains: i, value: e[s], onChange: a(s), placeholder: r.replace("<p>", "litter_robot_4") }, s)) }),
     /* @__PURE__ */ n(
-      Z,
+      Q,
       {
         label: "Cats",
         items: Array.isArray(e.cats) ? e.cats : [],
@@ -1345,14 +1345,14 @@ const Oa = 4e3, Ba = [["today", "Today"], ["week", "7 days"], ["weight", "Weight
   stale: { rank: 2, label: "Stale", tone: "orange" },
   warn: { rank: 2, label: "Filling up", tone: "orange" },
   failed: { rank: 3, label: "Failed", tone: "red" }
-}, G = 3600, q = 24 * G;
+}, G = 3600, Y = 24 * G;
 function Za(e) {
-  return e < 60 ? "just now" : e < G ? `${Math.round(e / 60)} min ago` : e < 2 * q ? `${Math.round(e / G)} h ago` : `${Math.round(e / q)} d ago`;
+  return e < 60 ? "just now" : e < G ? `${Math.round(e / 60)} min ago` : e < 2 * Y ? `${Math.round(e / G)} h ago` : `${Math.round(e / Y)} d ago`;
 }
 function Qa(e) {
-  return e < G ? `in ${Math.max(1, Math.round(e / 60))} min` : e < 2 * q ? `in ${Math.round(e / G)} h` : `in ${Math.round(e / q)} d`;
+  return e < G ? `in ${Math.max(1, Math.round(e / 60))} min` : e < 2 * Y ? `in ${Math.round(e / G)} h` : `in ${Math.round(e / Y)} d`;
 }
-function le(e) {
+function W(e) {
   const t = ["B", "kB", "MB", "GB", "TB", "PB"];
   let a = Math.max(0, e), s = 0;
   for (; a >= 1e3 && s < t.length - 1; )
@@ -1365,20 +1365,20 @@ function Ja(e, t) {
   if (e.kind === "usage") {
     if (!(e.total > 0) || e.used == null) return { ...s, state: "unknown", value: "–", detail: l("No data yet") };
     const u = e.used / e.total * 100, h = u > e.failAbove ? "failed" : u > e.warnAbove ? "warn" : "ok";
-    return { ...s, state: h, percent: u, value: `${Math.round(u)} %`, detail: l(`${le(e.total - e.used)} free of ${le(e.total)}`) };
+    return { ...s, state: h, percent: u, usage: `${W(e.used)} of ${W(e.total)} used`, value: `${Math.round(u)} %`, detail: l(`${W(e.total - e.used)} free of ${W(e.total)}`) };
   }
   const i = [];
-  if (e.count != null && i.push(e.count === 1 ? "1 snapshot" : `${Math.round(e.count)} snapshots`), e.size != null && i.push(le(e.size)), e.next != null && e.next > t && i.push(`next ${Qa(e.next - t)}`), e.last == null)
+  if (e.count != null && i.push(e.count === 1 ? "1 snapshot" : `${Math.round(e.count)} snapshots`), e.size != null && i.push(W(e.size)), e.next != null && e.next > t && i.push(`next ${Qa(e.next - t)}`), e.last == null)
     return { ...s, state: e.failed ? "failed" : "unknown", value: "–", detail: l(e.failed ? "Last run failed" : "No backup yet") };
   const r = Math.max(0, t - e.last), o = e.failed ? "failed" : r > e.staleAfter * G ? "stale" : "ok", d = e.failed ? ["Last run failed", ...i] : i;
   return { ...s, last: e.last, state: o, value: Za(r), detail: l(...d) };
 }
 function Xa(e, t, a = !1) {
-  const s = (Array.isArray(e?.rows) ? e.rows : []).map((m) => Ja(m, t)), l = (m) => a ? [...m].sort((g, p) => P[p.state].rank - P[g.state].rank) : m, i = l(s.filter((m) => m.section === "backups")), r = l(s.filter((m) => m.section === "maintenance")), o = s.find((m) => m.kind === "usage") || null, d = Object.fromEntries(Object.keys(P).map((m) => [m, 0]));
+  const s = (Array.isArray(e?.rows) ? e.rows : []).map((m) => Ja(m, t)), l = (m) => a ? [...m].sort((f, p) => P[p.state].rank - P[f.state].rank) : m, i = l(s.filter((m) => m.section === "backups")), r = l(s.filter((m) => m.section === "maintenance")), o = s.find((m) => m.kind === "usage") || null, d = Object.fromEntries(Object.keys(P).map((m) => [m, 0]));
   s.forEach((m) => {
     d[m.state] += 1;
   });
-  const u = s.length ? s.reduce((m, g) => P[g.state].rank > P[m].rank ? g.state : m, "ok") : "unknown", h = i.filter((m) => m.state === "ok").length;
+  const u = s.length ? s.reduce((m, f) => P[f.state].rank > P[m].rank ? f.state : m, "ok") : "unknown", h = i.filter((m) => m.state === "ok").length;
   return { rows: [...i, ...r], backups: i, maintenance: r, datastore: o, healthy: h, worst: u, counts: d };
 }
 function en(e) {
@@ -1387,7 +1387,7 @@ function en(e) {
 }
 const tn = 60 * 1e3;
 function an(e, t, a) {
-  const s = e !== void 0 && a, { data: l, loading: i, error: r } = H(
+  const s = e !== void 0 && a, { data: l, loading: i, error: r } = K(
     () => E("backups", { card_id: e }),
     { interval: tn, backgroundInterval: Te, enabled: s, key: `${e}|${t}` }
   );
@@ -1395,7 +1395,7 @@ function an(e, t, a) {
 }
 const nn = "linear-gradient(180deg, #34c759, #248a3d)", sn = ({ row: e }) => /* @__PURE__ */ c("li", { className: `backups-row is-${e.state}`, children: [
   /* @__PURE__ */ n("span", { className: "backups-dot", "aria-hidden": "true" }),
-  e.icon && /* @__PURE__ */ n(J, { icon: e.icon, size: 16, className: "backups-icon" }),
+  e.icon && /* @__PURE__ */ n(X, { icon: e.icon, size: 16, className: "backups-icon" }),
   /* @__PURE__ */ c("span", { className: "backups-text", children: [
     /* @__PURE__ */ n("span", { className: "backups-name", children: e.name }),
     e.detail && /* @__PURE__ */ n("span", { className: "backups-detail", title: e.detail, children: e.detail })
@@ -1413,37 +1413,36 @@ const nn = "linear-gradient(180deg, #34c759, #248a3d)", sn = ({ row: e }) => /* 
   const t = [
     ...Array.isArray(e.items) ? e.items : [],
     ...Array.isArray(e.maintenance) ? e.maintenance : []
-  ], { data: a, loading: s, error: l } = an(e.id, JSON.stringify(t), t.length > 0), i = xe(), r = Xa(a, i.getTime() / 1e3, e.problemsFirst !== !1), o = Math.min(3, Math.max(1, Number(e.colSpan) || 1)), d = P[r.worst], u = r.datastore, h = t.length ? a ? null : s ? "Loading…" : `Couldn't load the backups${l ? `: ${l}` : ""}` : "Add the backups to show in the settings", m = h ? null : u ? /* @__PURE__ */ c("span", { className: `backups-store is-${u.state}`, title: `${u.name}: ${u.detail}`, children: [
-    /* @__PURE__ */ n("span", { className: "backups-store-label", children: u.name }),
-    /* @__PURE__ */ n("span", { className: "backups-store-bar", "aria-hidden": "true", children: /* @__PURE__ */ n("span", { style: { width: `${Math.min(100, u.percent || 0)}%` } }) }),
-    /* @__PURE__ */ n("span", { className: "backups-store-value", children: u.value })
-  ] }) : /* @__PURE__ */ n(Pe, { tone: d.tone, children: d.label }), g = (p) => /* @__PURE__ */ n("ul", { className: "backups-list", style: { "--list-cols": o }, children: p.map((y, v) => /* @__PURE__ */ n(sn, { row: y }, `${v}-${y.name}`)) });
+  ], { data: a, loading: s, error: l } = an(e.id, JSON.stringify(t), t.length > 0), i = xe(), r = Xa(a, i.getTime() / 1e3, e.problemsFirst !== !1), o = Math.min(3, Math.max(1, Number(e.colSpan) || 1)), d = P[r.worst], u = r.datastore, h = t.length ? a ? null : s ? "Loading…" : `Couldn't load the backups${l ? `: ${l}` : ""}` : "Add the backups to show in the settings", m = h ? null : u ? /* @__PURE__ */ c("span", { className: `backups-percent is-${u.state}`, title: `${u.name}: ${u.detail}`, children: [
+    u.percent != null ? Math.round(u.percent) : "–",
+    /* @__PURE__ */ n("small", { children: "%" })
+  ] }) : /* @__PURE__ */ n(Pe, { tone: d.tone, children: d.label }), f = h ? s ? "Loading…" : "No data" : [en(r), u?.usage].filter(Boolean).join(" · "), p = (y) => /* @__PURE__ */ n("ul", { className: "backups-list", style: { "--list-cols": o }, children: y.map((v, N) => /* @__PURE__ */ n(sn, { row: v }, `${N}-${v.name}`)) });
   return /* @__PURE__ */ n(
-    Y,
+    Z,
     {
       className: `backups-card is-${r.worst}`,
       title: e.title || "Backups",
-      subtitle: h ? s ? "Loading…" : "No data" : en(r),
+      subtitle: f,
       icon: e.icon || "lu-DatabaseBackup",
       iconBackground: e.iconBackground || nn,
       iconColor: e.iconColor || "#fff",
       url: e.url,
       actions: m,
-      children: h ? /* @__PURE__ */ n(I, { message: h }) : /* @__PURE__ */ c($, { children: [
-        g(r.backups),
+      children: h ? /* @__PURE__ */ n(I, { message: h }) : /* @__PURE__ */ c(w, { children: [
+        p(r.backups),
         r.maintenance.length > 0 && /* @__PURE__ */ c("section", { className: "backups-section", children: [
           /* @__PURE__ */ n("h3", { className: "backups-section-title", children: e.maintenanceTitle || "Maintenance" }),
-          g(r.maintenance)
+          p(r.maintenance)
         ] })
       ] })
     }
   );
 }, rn = ({ config: e, onChange: t }) => {
-  const a = (s) => (l) => t(Q(e, [s], l));
-  return /* @__PURE__ */ c($, { children: [
+  const a = (s) => (l) => t(J(e, [s], l));
+  return /* @__PURE__ */ c(w, { children: [
     /* @__PURE__ */ n(U, { title: "Card", children: /* @__PURE__ */ n(M, { label: "Title", value: e.title, onChange: a("title"), placeholder: "Backups" }) }),
     /* @__PURE__ */ n(
-      Z,
+      Q,
       {
         label: "Backups",
         items: Array.isArray(e.items) ? e.items : [],
