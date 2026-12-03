@@ -292,6 +292,26 @@ async function prometheusVolume(card) {
     ...updated?.length ? { updated: Math.min(...updated.map((s) => s.value)) } : {}
   };
 }
+async function prometheusOptions() {
+  const { url } = getServiceConfig("prometheus", { url: { env: ["PROMETHEUS_URL"], aliases: ["host"] } });
+  const base = text(url);
+  if (!base) throw new HttpError(503, "Prometheus URL is not configured (services.prometheus.url or PROMETHEUS_URL)");
+  const [pools, filesystems] = await Promise.all([
+    promQuery(base, "storage_zpool_size_bytes"),
+    promQuery(base, "storage_fs_size_bytes")
+  ]);
+  const byName = (a, b) => a.localeCompare(b);
+  const mounts = /* @__PURE__ */ new Map();
+  filesystems.forEach(({ metric }) => {
+    if (!text(metric.target)) return;
+    if (!mounts.has(metric.target)) mounts.set(metric.target, /* @__PURE__ */ new Set());
+    if (text(metric.mount)) mounts.get(metric.target).add(metric.mount);
+  });
+  return {
+    pools: [...new Set(pools.map((s) => s.metric.pool).filter(text))].sort(byName),
+    targets: [...mounts.keys()].sort(byName).map((target) => ({ target, mounts: [...mounts.get(target)].sort(byName) }))
+  };
+}
 function stateToGb(state, unit) {
   if (!state || UNAVAILABLE2.has(String(state.state).toLowerCase())) return null;
   const value = Number(state.state);
@@ -336,6 +356,7 @@ async function homeAssistantVolume(card) {
   return { total: size, categories: withRest(categories, used, size, text(card.rest) || "Other") };
 }
 async function handleStorageRequest(params) {
+  if (params.endpoint === "options") return prometheusOptions();
   const card = findCard(params.card_id);
   if (card?.type !== "storage") throw new HttpError(403, `Not a storage card: ${params.card_id}`);
   if (card.source === "prometheus") return prometheusVolume(card);
@@ -730,7 +751,15 @@ var DEMO_DISK = {
     { name: "Journal", size: 0.5 }
   ]
 };
+var DEMO_OPTIONS = {
+  pools: ["tank"],
+  targets: [
+    { target: "docker-node-01", mounts: ["/", "/var/lib/docker"] },
+    { target: "media-server", mounts: ["/"] }
+  ]
+};
 function demoStorageRequest(params) {
+  if (params.endpoint === "options") return DEMO_OPTIONS;
   const card = findCard(params.card_id);
   if (card?.type !== "storage") throw new HttpError(403, `Not a storage card: ${params.card_id}`);
   const updated = Math.floor(Date.now() / 1e3) - 5 * 3600;

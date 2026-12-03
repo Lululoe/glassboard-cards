@@ -223,6 +223,8 @@ The 3D printer card's printer, through Home Assistant (`503` if it isn't configu
 - **Parameters**:
   - `card_id` (string): Id of a `storage` card with a `source`. What to read (Prometheus queries or Home Assistant
     entities) comes from that card's config, never from the request.
+  - `endpoint` (string, optional): `options` returns instead what the storage scanner reports to Prometheus, for the
+    editor's dropdowns: `{ "pools": ["tank"], "targets": [{ "target": "docker-node-01", "mounts": ["/"] }] }`.
 - **Response** (sizes in GB, `updated` in Unix seconds when the source reports it):
   ```json
   {

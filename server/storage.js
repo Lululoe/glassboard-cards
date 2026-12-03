@@ -172,6 +172,32 @@ export async function prometheusVolume(card) {
 }
 
 /**
+ * What the storage scanner reports to Prometheus, for the editor's dropdowns: the ZFS pools and
+ * the filesystems' targets, each with its mounts.
+ * @returns {Promise<{pools: string[], targets: Array<{target: string, mounts: string[]}>}>} Sorted by name.
+ */
+export async function prometheusOptions() {
+    const { url } = getServiceConfig('prometheus', { url: { env: ['PROMETHEUS_URL'], aliases: ['host'] } });
+    const base = text(url);
+    if (!base) throw new HttpError(503, 'Prometheus URL is not configured (services.prometheus.url or PROMETHEUS_URL)');
+    const [pools, filesystems] = await Promise.all([
+        promQuery(base, 'storage_zpool_size_bytes'),
+        promQuery(base, 'storage_fs_size_bytes'),
+    ]);
+    const byName = (a, b) => a.localeCompare(b);
+    const mounts = new Map();
+    filesystems.forEach(({ metric }) => {
+        if (!text(metric.target)) return;
+        if (!mounts.has(metric.target)) mounts.set(metric.target, new Set());
+        if (text(metric.mount)) mounts.get(metric.target).add(metric.mount);
+    });
+    return {
+        pools: [...new Set(pools.map(s => s.metric.pool).filter(text))].sort(byName),
+        targets: [...mounts.keys()].sort(byName).map(target => ({ target, mounts: [...mounts.get(target)].sort(byName) })),
+    };
+}
+
+/**
  * Converts an entity's state to gigabytes, by its unit of measurement (or `unit`).
  * @param {Object|null} state - The entity's state.
  * @param {string} [unit] - A unit that overrides the entity's.
@@ -244,11 +270,13 @@ export async function homeAssistantVolume(card) {
 
 /**
  * Handles `storage` service requests: the volume of a storage card, read from the source its
- * config names (`prometheus` or `homeassistant`).
+ * config names (`prometheus` or `homeassistant`), or with `endpoint: 'options'` the pools and
+ * filesystems Prometheus knows (see prometheusOptions).
  * @param {Object} params - Request parameters; `card_id` is the card.
  * @returns {Promise<Object>} The volume in GB.
  */
 export async function handleStorageRequest(params) {
+    if (params.endpoint === 'options') return prometheusOptions();
     const card = findCard(params.card_id);
     if (card?.type !== 'storage') throw new HttpError(403, `Not a storage card: ${params.card_id}`);
     if (card.source === 'prometheus') return prometheusVolume(card);

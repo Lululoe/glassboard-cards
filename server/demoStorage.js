@@ -17,11 +17,21 @@ const DEMO_DISK = {
     ],
 };
 
+/** What the demo's Prometheus knows: one pool and the filesystems of two guests. */
+export const DEMO_OPTIONS = {
+    pools: ['tank'],
+    targets: [
+        { target: 'docker-node-01', mounts: ['/', '/var/lib/docker'] },
+        { target: 'media-server', mounts: ['/'] },
+    ],
+};
+
 /**
  * Simulates a storage card's source: a pool or a disk from Prometheus, or made-up sizes for the
  * categories of a Home Assistant one.
  */
 export function demoStorageRequest(params) {
+    if (params.endpoint === 'options') return DEMO_OPTIONS;
     const card = findCard(params.card_id);
     if (card?.type !== 'storage') throw new HttpError(403, `Not a storage card: ${params.card_id}`);
     const updated = Math.floor(Date.now() / 1000) - 5 * 3600;
