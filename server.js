@@ -292,6 +292,26 @@ async function prometheusVolume(card) {
     ...updated?.length ? { updated: Math.min(...updated.map((s) => s.value)) } : {}
   };
 }
+async function prometheusOptions() {
+  const { url } = getServiceConfig("prometheus", { url: { env: ["PROMETHEUS_URL"], aliases: ["host"] } });
+  const base = text(url);
+  if (!base) throw new HttpError(503, "Prometheus URL is not configured (services.prometheus.url or PROMETHEUS_URL)");
+  const [pools, filesystems] = await Promise.all([
+    promQuery(base, "storage_zpool_size_bytes"),
+    promQuery(base, "storage_fs_size_bytes")
+  ]);
+  const byName = (a, b) => a.localeCompare(b);
+  const mounts = /* @__PURE__ */ new Map();
+  filesystems.forEach(({ metric }) => {
+    if (!text(metric.target)) return;
+    if (!mounts.has(metric.target)) mounts.set(metric.target, /* @__PURE__ */ new Set());
+    if (text(metric.mount)) mounts.get(metric.target).add(metric.mount);
+  });
+  return {
+    pools: [...new Set(pools.map((s) => s.metric.pool).filter(text))].sort(byName),
+    targets: [...mounts.keys()].sort(byName).map((target) => ({ target, mounts: [...mounts.get(target)].sort(byName) }))
+  };
+}
 function stateToGb(state, unit) {
   if (!state || UNAVAILABLE2.has(String(state.state).toLowerCase())) return null;
   const value = Number(state.state);
@@ -336,6 +356,7 @@ async function homeAssistantVolume(card) {
   return { total: size, categories: withRest(categories, used, size, text(card.rest) || "Other") };
 }
 async function handleStorageRequest(params) {
+  if (params.endpoint === "options") return prometheusOptions();
   const card = findCard(params.card_id);
   if (card?.type !== "storage") throw new HttpError(403, `Not a storage card: ${params.card_id}`);
   if (card.source === "prometheus") return prometheusVolume(card);
@@ -343,15 +364,112 @@ async function handleStorageRequest(params) {
   throw new HttpError(400, "Storage card has no source: set source to prometheus or homeassistant");
 }
 
-// server/backups.js
+// server/serverstats.js
 var TIMEOUT2 = 1e4;
+var GIB = 1024 ** 3;
+var SERVER_STATS_TYPE = "promstats";
+var DEFAULT_INTERFACES_EXCLUDED = "lo|veth.*|docker.*|br-.*|vmbr.*|virbr.*|fwbr.*|fwpr.*|fwln.*|tap.*|cni.*|flannel.*|cali.*|hassio";
+var RATE = "2m";
+var HISTORY_SPAN = 10 * 60;
+var HISTORY_STEP = 60;
+var text2 = (value) => typeof value === "string" && value.trim() ? value.trim() : null;
+var quote2 = (value) => `"${String(value).replace(/\\/g, "\\\\").replace(/"/g, '\\"')}"`;
+var toGb = (bytes) => Math.round((bytes || 0) / GIB * 10) / 10;
+function serverStatsQueries(card) {
+  const instance = text2(card?.instance);
+  if (!instance) throw new HttpError(400, "Server stats card needs instance: the host's instance label in Prometheus");
+  const host2 = `instance=${quote2(instance)}`;
+  const fs = `${host2}, mountpoint=${quote2(text2(card.mount) || "/")}`;
+  const own = text2(card.interfaces);
+  const nic = own ? `${host2}, device=~${quote2(own)}` : `${host2}, device!~${quote2(DEFAULT_INTERFACES_EXCLUDED)}`;
+  return {
+    cpu: `100 * (1 - avg(rate(node_cpu_seconds_total{${host2}, mode="idle"}[${RATE}])))`,
+    ramTotal: `node_memory_MemTotal_bytes{${host2}}`,
+    ramAvailable: `node_memory_MemAvailable_bytes{${host2}}`,
+    fsSize: `max(node_filesystem_size_bytes{${fs}})`,
+    fsAvailable: `max(node_filesystem_avail_bytes{${fs}})`,
+    netIn: `sum(rate(node_network_receive_bytes_total{${nic}}[${RATE}]))`,
+    netOut: `sum(rate(node_network_transmit_bytes_total{${nic}}[${RATE}]))`,
+    boot: `node_boot_time_seconds{${host2}}`,
+    hwmon: `node_hwmon_temp_celsius{${host2}} * on(instance, chip, sensor) group_left(label) node_hwmon_sensor_label{${host2}}`,
+    zones: `node_thermal_zone_temp{${host2}}`
+  };
+}
+async function promApi(base, path, params) {
+  const search = new URLSearchParams(Object.entries(params).map(([k, v]) => [k, String(v)]));
+  let response;
+  try {
+    response = await fetch(`${base.replace(/\/+$/, "")}/api/v1/${path}?${search}`, { signal: AbortSignal.timeout(TIMEOUT2) });
+  } catch (err) {
+    throw new HttpError(502, `Prometheus is unreachable: ${err.message}`);
+  }
+  if (!response.ok) throw await upstreamError("Prometheus", response);
+  const body = await response.json();
+  if (body?.status !== "success") throw new HttpError(502, `Prometheus: ${body?.error || "query failed"}`);
+  return body.data?.result || [];
+}
+var first = (series) => {
+  const value = Number(series?.[0]?.value?.[1]);
+  return Number.isFinite(value) ? value : null;
+};
+function pickTemperature(hwmon, zones) {
+  const label = (s) => String(s.metric?.label || "").toLowerCase();
+  const last = (s) => Number(s.values?.[s.values.length - 1]?.[1]) || 0;
+  const hottest = (list) => [...list].sort((a, b) => last(b) - last(a))[0];
+  const zone = (needle) => zones.find((s) => String(s.metric?.type || "").toLowerCase().includes(needle));
+  return hwmon.find((s) => label(s).startsWith("package id")) || hottest(hwmon.filter((s) => label(s).startsWith("core"))) || zone("x86_pkg") || zone("cpu") || hottest(hwmon.filter((s) => /cpu|tctl|tdie/.test(label(s)))) || zones[0] || hwmon[0];
+}
+async function serverStats(card, now = Math.floor(Date.now() / 1e3)) {
+  const { url } = getServiceConfig("prometheus", { url: { env: ["PROMETHEUS_URL"], aliases: ["host"] } });
+  const base = text2(card.url) || text2(url);
+  if (!base) throw new HttpError(503, "Prometheus URL is not configured (services.prometheus.url or PROMETHEUS_URL)");
+  const q = serverStatsQueries(card);
+  const instant = (query) => promApi(base, "query", { query, time: now });
+  const range = (query) => promApi(base, "query_range", { query, start: now - HISTORY_SPAN, end: now, step: HISTORY_STEP });
+  const [cpu, ramTotal, ramAvailable, fsSize, fsAvailable, netIn, netOut, boot, hwmon, zones] = await Promise.all([
+    instant(q.cpu),
+    instant(q.ramTotal),
+    instant(q.ramAvailable),
+    instant(q.fsSize),
+    instant(q.fsAvailable),
+    instant(q.netIn),
+    instant(q.netOut),
+    instant(q.boot),
+    range(q.hwmon),
+    range(q.zones)
+  ]);
+  if (!ramTotal.length && !cpu.length) throw new HttpError(502, `Prometheus has no node exporter data for instance ${card.instance}`);
+  const memTotal = first(ramTotal);
+  const size = first(fsSize);
+  const avail = first(fsAvailable);
+  const bootTime = first(boot);
+  const temperature = pickTemperature(hwmon, zones);
+  const cpuValue = first(cpu);
+  return {
+    info: { hostname: text2(card.name) || String(card.instance).replace(/:\d+$/, "") },
+    uptime: bootTime != null ? Math.max(0, now - bootTime) : null,
+    cpu: cpuValue != null ? Math.round(Math.min(100, Math.max(0, cpuValue)) * 10) / 10 : null,
+    ram: memTotal != null ? { used: toGb(memTotal - (first(ramAvailable) ?? memTotal)), total: toGb(memTotal) } : null,
+    storage: size != null ? { used: toGb(size - (avail ?? 0)), free: toGb(avail), total: toGb(size) } : null,
+    network: { in: Math.round(first(netIn) ?? 0), out: Math.round(first(netOut) ?? 0) },
+    temp: (temperature?.values || []).map(([, v]) => Math.round(Number(v))).filter(Number.isFinite)
+  };
+}
+async function handleServerStatsRequest(params) {
+  const card = findCard(params.card_id);
+  if (card?.type !== SERVER_STATS_TYPE) throw new HttpError(403, `Not a server stats card: ${params.card_id}`);
+  return serverStats(card);
+}
+
+// server/backups.js
+var TIMEOUT3 = 1e4;
 var ENTITY3 = /^[a-z_]+\.[\w-]+$/;
 var UNAVAILABLE3 = /* @__PURE__ */ new Set(["unavailable", "unknown", "none", ""]);
 var STALE_AFTER = 30;
 var WARN_ABOVE = 80;
 var FAIL_ABOVE = 95;
 var ATTEMPT_GRACE = 3600;
-var text2 = (value) => typeof value === "string" && value.trim() ? value.trim() : null;
+var text3 = (value) => typeof value === "string" && value.trim() ? value.trim() : null;
 var entity = (value) => typeof value === "string" && ENTITY3.test(value.trim()) ? value.trim() : null;
 var positive = (value, fallback) => Number.isFinite(Number(value)) && Number(value) > 0 ? Number(value) : fallback;
 function backupRows(card) {
@@ -361,9 +479,9 @@ function backupRows(card) {
     ...list(card?.maintenance).map((item) => [item, "maintenance"])
   ];
   return items.map(([item, section], index) => {
-    const name = text2(item?.name);
-    const base = { index, name, icon: text2(item?.icon), type: text2(item?.type), section };
-    if (text2(item?.used) && text2(item?.total)) {
+    const name = text3(item?.name);
+    const base = { index, name, icon: text3(item?.icon), type: text3(item?.type), section };
+    if (text3(item?.used) && text3(item?.total)) {
       return {
         ...base,
         kind: "usage",
@@ -373,7 +491,7 @@ function backupRows(card) {
         failAbove: positive(item.failAbove, FAIL_ABOVE)
       };
     }
-    const query = text2(item?.query);
+    const query = text3(item?.query);
     const entityId = query ? null : entity(item?.entity_id);
     if (!query && !entityId) return null;
     return {
@@ -382,11 +500,11 @@ function backupRows(card) {
       source: query ? "prometheus" : "homeassistant",
       query,
       entityId,
-      failed: query ? text2(item?.failed) : null,
+      failed: query ? text3(item?.failed) : null,
       attempted: entityId ? entity(item?.attempted) : null,
       next: entityId ? entity(item?.next) : null,
-      count: text2(item?.count),
-      size: text2(item?.size),
+      count: text3(item?.count),
+      size: text3(item?.size),
       staleAfter: positive(item?.staleAfter, STALE_AFTER)
     };
   }).filter((row) => row && row.name);
@@ -402,7 +520,7 @@ async function promQuery2(url, query) {
   const endpoint = `${url.replace(/\/+$/, "")}/api/v1/query?query=${encodeURIComponent(query)}`;
   let response;
   try {
-    response = await fetch(endpoint, { signal: AbortSignal.timeout(TIMEOUT2) });
+    response = await fetch(endpoint, { signal: AbortSignal.timeout(TIMEOUT3) });
   } catch (err) {
     throw new HttpError(502, `Prometheus is unreachable: ${err.message}`);
   }
@@ -452,7 +570,7 @@ async function handleBackupsRequest(params) {
   if (card?.type !== "backups") throw new HttpError(403, `Not a backups card: ${params.card_id}`);
   const rows = backupRows(card);
   const { url } = getServiceConfig("prometheus", { url: { env: ["PROMETHEUS_URL"], aliases: ["host"] } });
-  const base = text2(url);
+  const base = text3(url);
   const cache = /* @__PURE__ */ new Map();
   const prom = (query) => {
     if (!base) return Promise.reject(new HttpError(503, "Prometheus URL is not configured (services.prometheus.url or PROMETHEUS_URL)"));
@@ -761,7 +879,15 @@ var DEMO_DISK = {
     { name: "Journal", size: 0.5 }
   ]
 };
+var DEMO_OPTIONS = {
+  pools: ["tank"],
+  targets: [
+    { target: "docker-node-01", mounts: ["/", "/var/lib/docker"] },
+    { target: "media-server", mounts: ["/"] }
+  ]
+};
 function demoStorageRequest(params) {
+  if (params.endpoint === "options") return DEMO_OPTIONS;
   const card = findCard(params.card_id);
   if (card?.type !== "storage") throw new HttpError(403, `Not a storage card: ${params.card_id}`);
   const updated = Math.floor(Date.now() / 1e3) - 5 * 3600;
@@ -775,6 +901,26 @@ function demoStorageRequest(params) {
     return { total: Number(card.total) || 2e3, categories };
   }
   return { ...card.pool || card.source !== "prometheus" ? DEMO_POOL : DEMO_DISK, updated };
+}
+
+// server/demoServerStats.js
+var MB = 1024 * 1024;
+var drift = (low, high, period, phase = 0) => low + (Math.sin(Date.now() / 1e3 / period + phase) + 1) / 2 * (high - low);
+var round = (value, digits = 1) => Math.round(value * 10 ** digits) / 10 ** digits;
+function demoServerStatsRequest(params) {
+  const card = findCard(params.card_id);
+  if (card?.type !== SERVER_STATS_TYPE) throw new HttpError(403, `Not a server stats card: ${params.card_id}`);
+  const now = Date.now() / 1e3;
+  const temp = Array.from({ length: 11 }, (_, i) => Math.round(52 + 6 * Math.sin((now - (10 - i) * 60) / 300)));
+  return {
+    info: { hostname: card.name || card.instance || "homelab" },
+    uptime: 34 * 86400 + 5 * 3600,
+    cpu: round(drift(12, 46, 90)),
+    ram: { used: round(drift(21, 29, 300, 1)), total: 62.6 },
+    storage: { used: 1204, free: 659, total: 1863 },
+    network: { in: Math.round(drift(2, 38, 45, 2) * MB), out: Math.round(drift(0.5, 6, 60, 3) * MB) },
+    temp
+  };
 }
 
 // server/demoBackups.js
@@ -831,13 +977,13 @@ function roles() {
   return map;
 }
 function demoVisits(cat, day, now) {
-  const [, perDay, first] = CAT_SEEDS[cat % CAT_SEEDS.length];
+  const [, perDay, first2] = CAT_SEEDS[cat % CAT_SEEDS.length];
   const dayIndex = Math.round(day / DAY_MS2);
   const count = perDay + ((dayIndex + cat) % 3 === 0 ? 1 : 0);
-  const gap = (22 - first) / count;
+  const gap = (22 - first2) / count;
   return Array.from({ length: count }, (_, i) => {
     const jitter = ((dayIndex * 7 + cat * 13 + i * 29) % 17 / 17 - 0.5) * gap * 0.6;
-    return Math.round(day + (first + i * gap + jitter) * 60 * 60 * 1e3);
+    return Math.round(day + (first2 + i * gap + jitter) * 60 * 60 * 1e3);
   }).filter((t) => t <= now);
 }
 var weightAt = (cat, t) => {
@@ -951,8 +1097,20 @@ function setup(ctx2) {
   ctx2.homeassistant.registerEntityIds(getLitterEntityIds);
   ctx2.homeassistant.registerEntityIds(getBackupEntityIds);
   return {
-    services: { printer: handlePrinterRequest, storage: handleStorageRequest, litterbox: handleLitterRequest, backups: handleBackupsRequest },
-    demo: { printer: demoPrinterRequest, storage: demoStorageRequest, litterbox: demoLitterRequest, backups: demoBackupsRequest }
+    services: {
+      printer: handlePrinterRequest,
+      storage: handleStorageRequest,
+      promstats: handleServerStatsRequest,
+      litterbox: handleLitterRequest,
+      backups: handleBackupsRequest
+    },
+    demo: {
+      printer: demoPrinterRequest,
+      storage: demoStorageRequest,
+      promstats: demoServerStatsRequest,
+      litterbox: demoLitterRequest,
+      backups: demoBackupsRequest
+    }
   };
 }
 export {

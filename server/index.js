@@ -1,10 +1,12 @@
 import { bind, HttpError, prepareHaRequest } from './glassboard.js';
 import { getPrinterEntityIds, handlePrinterRequest } from './printer.js';
 import { handleStorageRequest } from './storage.js';
+import { handleServerStatsRequest } from './serverstats.js';
 import { getBackupEntityIds, handleBackupsRequest } from './backups.js';
 import { getLitterEntityIds, litterAction, litterData, litterHistory } from './litter.js';
 import { demoPrinterRequest } from './demoPrinter.js';
 import { demoStorageRequest } from './demoStorage.js';
+import { demoServerStatsRequest } from './demoServerStats.js';
 import { demoBackupsRequest } from './demoBackups.js';
 import { demoLitterAction, demoLitterbox, demoLitterHistory } from './demoLitter.js';
 
@@ -37,8 +39,8 @@ function demoLitterRequest(params) {
 }
 
 /**
- * Sets up the plugin's services: `printer`, `storage`, `litterbox` and `backups`, and their demo
- * versions. The entities of printer, litter box and backups cards are watched over the live connection.
+ * Sets up the plugin's services: `printer`, `storage`, `promstats`, `litterbox` and `backups`, and their
+ * demo versions. The entities of printer, litter box and backups cards are watched over the live connection.
  * @param {Object} ctx - The plugin context Glassboard passes.
  * @returns {{services: Object, demo: Object}} The services.
  */
@@ -48,7 +50,13 @@ export function setup(ctx) {
     ctx.homeassistant.registerEntityIds(getLitterEntityIds);
     ctx.homeassistant.registerEntityIds(getBackupEntityIds);
     return {
-        services: { printer: handlePrinterRequest, storage: handleStorageRequest, litterbox: handleLitterRequest, backups: handleBackupsRequest },
-        demo: { printer: demoPrinterRequest, storage: demoStorageRequest, litterbox: demoLitterRequest, backups: demoBackupsRequest },
+        services: {
+            printer: handlePrinterRequest, storage: handleStorageRequest, promstats: handleServerStatsRequest,
+            litterbox: handleLitterRequest, backups: handleBackupsRequest,
+        },
+        demo: {
+            printer: demoPrinterRequest, storage: demoStorageRequest, promstats: demoServerStatsRequest,
+            litterbox: demoLitterRequest, backups: demoBackupsRequest,
+        },
     };
 }

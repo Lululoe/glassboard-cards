@@ -109,3 +109,25 @@ describe('storage service', () => {
         await expect(handleStorageRequest({ card_id: 'y' })).rejects.toMatchObject({ status: 400 });
     });
 });
+
+describe('storage options', () => {
+    beforeEach(() => vi.stubGlobal('fetch', vi.fn()));
+    afterEach(() => vi.unstubAllGlobals());
+
+    it('lists the pools and the filesystems with their mounts', async () => {
+        setConfig({ services: { prometheus: { url: 'http://prom:9090' } }, cards: [] });
+        fetch.mockImplementation(async (url) => {
+            const query = decodeURIComponent(new URL(url).searchParams.get('query'));
+            if (query === 'storage_zpool_size_bytes') return answer([series(1, { pool: 'tank' }), series(1, { pool: 'backup' })]);
+            return answer([
+                series(1, { target: 'node-b', mount: '/' }),
+                series(1, { target: 'node-a', mount: '/var' }),
+                series(1, { target: 'node-a', mount: '/' }),
+            ]);
+        });
+        expect(await handleStorageRequest({ endpoint: 'options' })).toEqual({
+            pools: ['backup', 'tank'],
+            targets: [{ target: 'node-a', mounts: ['/', '/var'] }, { target: 'node-b', mounts: ['/'] }],
+        });
+    });
+});
