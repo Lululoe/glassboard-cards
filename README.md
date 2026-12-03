@@ -1,6 +1,6 @@
 # Glassboard Cards
 
-Four cards for [Glassboard](https://github.com/Lululoe/glassboard), as one plugin:
+Five cards for [Glassboard](https://github.com/Lululoe/glassboard), as one plugin:
 
 - **3D Printer** (`printer`): progress, temperatures, spools and controls of a Bambu Lab printer
 - **Storage** (`storage`): how full a volume is and what takes the space, from Prometheus or Home Assistant
