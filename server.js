@@ -17,6 +17,13 @@ function HttpError(status, message) {
   return new (host()).errors.HttpError(status, message);
 }
 var upstreamError = (...args) => host().errors.upstreamError(...args);
+var logger = {
+  info: (...args) => host().logger.info(...args),
+  warn: (...args) => host().logger.warn(...args),
+  error: (...args) => host().logger.error(...args),
+  debug: (...args) => host().logger.debug(...args)
+};
+var isDemoMode = () => host().isDemoMode();
 
 // server/printer.js
 var STEM = /^[a-z0-9_]+$/;
@@ -571,11 +578,11 @@ async function handleBackupsRequest(params) {
   const rows = backupRows(card);
   const { url } = getServiceConfig("prometheus", { url: { env: ["PROMETHEUS_URL"], aliases: ["host"] } });
   const base = text3(url);
-  const cache = /* @__PURE__ */ new Map();
+  const cache2 = /* @__PURE__ */ new Map();
   const prom = (query) => {
     if (!base) return Promise.reject(new HttpError(503, "Prometheus URL is not configured (services.prometheus.url or PROMETHEUS_URL)"));
-    if (!cache.has(query)) cache.set(query, promQuery2(base, query));
-    return cache.get(query);
+    if (!cache2.has(query)) cache2.set(query, promQuery2(base, query));
+    return cache2.get(query);
   };
   const results = await Promise.all(rows.map((row) => readRow(row, prom).catch((err) => ({
     index: row.index,
@@ -694,12 +701,12 @@ async function loadHistory(ids, start, end) {
   if (ids.length === 0) return {};
   const query = `filter_entity_id=${ids.map(encodeURIComponent).join(",")}&end_time=${encodeURIComponent(new Date(end).toISOString())}&minimal_response&no_attributes`;
   const result = await haRequest(`/history/period/${encodeURIComponent(new Date(start).toISOString())}?${query}`);
-  const byId = {};
+  const byId2 = {};
   (Array.isArray(result) ? result : []).forEach((list) => {
     if (!Array.isArray(list) || !list[0]?.entity_id) return;
-    byId[list[0].entity_id] = list.map((s) => ({ t: Date.parse(s.last_changed || s.last_updated), v: toNumber(s.state) })).filter((s) => Number.isFinite(s.t) && s.v !== null).sort((a, b) => a.t - b.t);
+    byId2[list[0].entity_id] = list.map((s) => ({ t: Date.parse(s.last_changed || s.last_updated), v: toNumber(s.state) })).filter((s) => Number.isFinite(s.t) && s.v !== null).sort((a, b) => a.t - b.t);
   });
-  return byId;
+  return byId2;
 }
 function dayStart(t) {
   const d = new Date(t);
@@ -1077,6 +1084,296 @@ async function demoLitterAction(params, now = Date.now()) {
   return [];
 }
 
+// server/mealie.js
+var DAY = 24 * 60 * 60 * 1e3;
+var RECIPE_ID = /^[0-9a-f]{8}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{12}$/i;
+var IMAGE_SIZES = { tiny: "tiny-original.webp", min: "min-original.webp", original: "original.webp" };
+var ORDERS = {
+  random: { orderBy: "random" },
+  name: { orderBy: "name", orderDirection: "asc" },
+  rating: { orderBy: "rating", orderDirection: "desc" },
+  recent: { orderBy: "created_at", orderDirection: "desc" },
+  made: { orderBy: "last_made", orderDirection: "desc" }
+};
+var MAX_DAYS = 31;
+var MAX_RECIPES = 30;
+var CACHE_MS = 5 * 60 * 1e3;
+var cache = /* @__PURE__ */ new Map();
+function getMealieConfig(card) {
+  const { url, apiKey, publicUrl } = getServiceConfig("mealie", {
+    url: { env: ["MEALIE_URL"] },
+    apiKey: { env: ["MEALIE_API_KEY", "MEALIE_TOKEN"], aliases: ["api_key", "token"] },
+    publicUrl: { env: ["MEALIE_PUBLIC_URL"], aliases: ["public_url"] }
+  });
+  const base = String(card?.url || url || "").replace(/\/+$/, "");
+  if (!base || !apiKey) throw new HttpError(503, "Mealie is not configured: set services.mealie.url and apiKey");
+  return { url: base, apiKey, publicUrl: String(card?.publicUrl || publicUrl || base).replace(/\/+$/, "") };
+}
+function mealieCard(cardId) {
+  const card = cardId !== void 0 ? findCard(cardId) : void 0;
+  if (!card || card.type !== "mealie") throw new HttpError(404, `Mealie card not found: ${cardId}`);
+  return card;
+}
+async function mealieGet({ url, apiKey }, path, query = {}) {
+  const target = new URL(`${url}${path}`);
+  for (const [key, value] of Object.entries(query)) {
+    for (const v of [value].flat()) if (v !== void 0 && v !== null) target.searchParams.append(key, String(v));
+  }
+  const res = await fetch(target, { headers: { Authorization: `Bearer ${apiKey}`, Accept: "application/json" } });
+  if (res.status === 404) return null;
+  if (!res.ok) throw await upstreamError("Mealie", res);
+  return res.json();
+}
+async function firstOf(mealie, paths, query) {
+  for (const path of paths) {
+    const data = await mealieGet(mealie, path, query);
+    if (data !== null) return data;
+  }
+  return null;
+}
+async function cached(key, load) {
+  const hit = cache.get(key);
+  if (hit && hit.until > Date.now()) return hit.value;
+  const value = await load();
+  cache.set(key, { value, until: Date.now() + CACHE_MS });
+  return value;
+}
+async function groupSlug(mealie, card) {
+  if (card.group) return String(card.group);
+  try {
+    return await cached(`${mealie.url}|group`, async () => {
+      const self = await mealieGet(mealie, "/api/users/self");
+      return self?.groupSlug || "home";
+    });
+  } catch (err) {
+    logger.warn(`[mealie] Could not read the group: ${err.message}`);
+    return "home";
+  }
+}
+async function mealieStats(mealie) {
+  return cached(`${mealie.url}|stats`, async () => {
+    const s = await firstOf(mealie, ["/api/households/statistics", "/api/groups/statistics"]);
+    const pick = (key) => Number.isFinite(s?.[key]) ? s[key] : null;
+    return {
+      recipes: pick("totalRecipes"),
+      categories: pick("totalCategories"),
+      tags: pick("totalTags"),
+      tools: pick("totalTools"),
+      users: pick("totalUsers")
+    };
+  });
+}
+var isoDay = (d) => [d.getFullYear(), String(d.getMonth() + 1).padStart(2, "0"), String(d.getDate()).padStart(2, "0")].join("-");
+function normalizeRecipe(recipe, publicUrl, group) {
+  return {
+    id: recipe.id,
+    slug: recipe.slug,
+    name: recipe.name || "Untitled recipe",
+    url: recipe.slug ? `${publicUrl}/g/${encodeURIComponent(group)}/r/${encodeURIComponent(recipe.slug)}` : null,
+    image: recipe.image ? String(recipe.image) : null,
+    totalTime: recipe.totalTime || null,
+    rating: Number.isFinite(recipe.rating) ? recipe.rating : null,
+    categories: (recipe.recipeCategory || []).map((c) => c.name).filter(Boolean)
+  };
+}
+function normalizePlanEntry(entry, publicUrl, group) {
+  const recipe = entry.recipe ? normalizeRecipe(entry.recipe, publicUrl, group) : null;
+  return {
+    id: entry.id,
+    date: String(entry.date || "").slice(0, 10),
+    meal: entry.entryType || "dinner",
+    title: recipe?.name || entry.title || "Note",
+    note: entry.text || null,
+    recipe
+  };
+}
+var MEAL_ORDER = ["breakfast", "lunch", "dinner", "side", "snack", "drink", "dessert"];
+var byDayAndMeal = (a, b) => a.date.localeCompare(b.date) || (MEAL_ORDER.indexOf(a.meal) + 1 || 99) - (MEAL_ORDER.indexOf(b.meal) + 1 || 99);
+async function mealPlan(mealie, card, group) {
+  const days = Math.min(MAX_DAYS, Math.max(1, Math.round(Number(card.days) || 7)));
+  const today = /* @__PURE__ */ new Date();
+  today.setHours(0, 0, 0, 0);
+  const start = isoDay(today);
+  const end = isoDay(new Date(today.getTime() + (days - 1) * DAY));
+  const data = await firstOf(mealie, ["/api/households/mealplans", "/api/groups/mealplans"], {
+    start_date: start,
+    end_date: end,
+    perPage: -1,
+    orderBy: "date",
+    orderDirection: "asc"
+  });
+  const meals = [card.meals || []].flat().map((m) => String(m).toLowerCase());
+  const entries = (data?.items || []).map((e) => normalizePlanEntry(e, mealie.publicUrl, group)).filter((e) => meals.length === 0 || meals.includes(e.meal)).sort(byDayAndMeal);
+  return { start, end, entries };
+}
+async function categoriesOf(mealie, card) {
+  const all = await cached(`${mealie.url}|categories`, async () => {
+    const data = await mealieGet(mealie, "/api/organizers/categories", { perPage: -1, orderBy: "name", orderDirection: "asc" });
+    return (data?.items || []).map((c) => ({ id: c.id, name: c.name, slug: c.slug }));
+  });
+  const wanted = [card.categories || []].flat().map((c) => String(c).toLowerCase()).filter(Boolean);
+  if (wanted.length === 0) return all;
+  return wanted.map((w) => all.find((c) => c.slug?.toLowerCase() === w || c.name?.toLowerCase() === w)).filter(Boolean);
+}
+async function recipesOf(mealie, card, category, group) {
+  const order = ORDERS[card.order] || ORDERS.random;
+  const limit = Math.min(MAX_RECIPES, Math.max(1, Math.round(Number(card.limit) || 12)));
+  const data = await mealieGet(mealie, "/api/recipes", {
+    categories: category.id,
+    page: 1,
+    perPage: limit,
+    // The same random order all day, so the card doesn't reshuffle on every poll
+    paginationSeed: order.orderBy === "random" ? isoDay(/* @__PURE__ */ new Date()) : void 0,
+    ...order
+  });
+  return {
+    total: Number.isFinite(data?.total) ? data.total : (data?.items || []).length,
+    recipes: (data?.items || []).map((r) => normalizeRecipe(r, mealie.publicUrl, group))
+  };
+}
+async function handleMealieRequest({ cardId, view, category }) {
+  const card = mealieCard(cardId);
+  const mealie = getMealieConfig(card);
+  const group = await groupSlug(mealie, card);
+  const stats = await mealieStats(mealie);
+  const link = `${mealie.publicUrl}/g/${encodeURIComponent(group)}`;
+  if (view === "recipes") {
+    const categories = await categoriesOf(mealie, card);
+    const selected = categories.find((c) => c.slug === category) || categories[0];
+    const { total, recipes } = selected ? await recipesOf(mealie, card, selected, group) : { total: 0, recipes: [] };
+    return { stats, link, view: "recipes", categories, category: selected?.slug ?? null, total, recipes };
+  }
+  return { stats, link, view: "plan", plan: await mealPlan(mealie, card, group) };
+}
+async function fetchRecipeImage(cardId, recipeId, size = "min") {
+  if (!RECIPE_ID.test(String(recipeId))) throw new HttpError(400, "Invalid recipe id");
+  const mealie = getMealieConfig(mealieCard(cardId));
+  const file = IMAGE_SIZES[size] || IMAGE_SIZES.min;
+  const res = await fetch(`${mealie.url}/api/media/recipes/${recipeId}/images/${file}`);
+  if (!res.ok) throw new HttpError(res.status === 404 ? 404 : 502, `Mealie returned ${res.status} for the picture`);
+  return { contentType: res.headers.get("content-type") || "image/webp", body: Buffer.from(await res.arrayBuffer()) };
+}
+
+// server/demoMealie.js
+var DAY2 = 24 * 60 * 60 * 1e3;
+var RECIPES = (
+  /** @type {Array<[string, string, string[], string, number, string, string, string]>} */
+  [
+    ["Shakshuka", "shakshuka", ["breakfast", "vegetarian"], "PT30M", 5, "\u{1F373}", "#f2994a", "#b23a1e"],
+    ["Overnight Oats", "overnight-oats", ["breakfast", "vegetarian"], "PT10M", 4, "\u{1F963}", "#f6e7c1", "#c99a5b"],
+    ["Buttermilk Pancakes", "buttermilk-pancakes", ["breakfast", "baking"], "PT25M", 5, "\u{1F95E}", "#f7c873", "#b86b25"],
+    ["Thai Green Curry", "thai-green-curry", ["dinner", "asian"], "PT40M", 5, "\u{1F35B}", "#8bc34a", "#2e6b30"],
+    ["Spaghetti Carbonara", "spaghetti-carbonara", ["dinner", "pasta"], "PT25M", 5, "\u{1F35D}", "#f9d976", "#c4741b"],
+    ["Lemon Herb Salmon", "lemon-herb-salmon", ["dinner", "fish"], "PT30M", 4, "\u{1F41F}", "#ffb199", "#d15a40"],
+    ["Mushroom Risotto", "mushroom-risotto", ["dinner", "vegetarian"], "PT45M", 4, "\u{1F344}", "#d7c4a3", "#7b5e3b"],
+    ["Chicken Tikka Masala", "chicken-tikka-masala", ["dinner", "asian"], "PT1H", 5, "\u{1F357}", "#ff9a5a", "#a8361a"],
+    ["Margherita Pizza", "margherita-pizza", ["dinner", "baking", "vegetarian"], "PT1H30M", 5, "\u{1F355}", "#ff6b6b", "#a52a2a"],
+    ["Beef Tacos", "beef-tacos", ["dinner"], "PT30M", 4, "\u{1F32E}", "#ffd166", "#c0632b"],
+    ["Ramen Bowl", "ramen-bowl", ["dinner", "asian"], "PT50M", 4, "\u{1F35C}", "#ffcf9f", "#8a4b2a"],
+    ["Greek Salad", "greek-salad", ["lunch", "vegetarian"], "PT15M", 4, "\u{1F957}", "#a8e063", "#3f7d20"],
+    ["Tomato Soup", "tomato-soup", ["lunch", "vegetarian"], "PT35M", 3, "\u{1F345}", "#ff7e5f", "#b0302a"],
+    ["Club Sandwich", "club-sandwich", ["lunch"], "PT15M", 3, "\u{1F96A}", "#f3d9a4", "#a87a3d"],
+    ["Banana Bread", "banana-bread", ["baking", "dessert"], "PT1H10M", 5, "\u{1F34C}", "#ffe58f", "#b8862b"],
+    ["Chocolate Lava Cake", "chocolate-lava-cake", ["dessert", "baking"], "PT25M", 5, "\u{1F36B}", "#a8735a", "#3e1f14"],
+    ["Apple Crumble", "apple-crumble", ["dessert", "baking"], "PT50M", 4, "\u{1F34E}", "#f7b267", "#9c3d1f"],
+    ["Sushi Rolls", "sushi-rolls", ["dinner", "asian", "fish"], "PT1H", 4, "\u{1F363}", "#ffb4a2", "#3d405b"]
+  ].map(([name, slug, categories, totalTime, rating, emoji, from, to], i) => ({
+    id: `0d3a${String(i).padStart(4, "0")}-5e1c-4b7a-9f20-6c1e0b${String(1e3 + i).padStart(6, "0")}`,
+    name,
+    slug,
+    categories,
+    totalTime,
+    rating,
+    emoji,
+    from,
+    to
+  }))
+);
+var CATEGORIES = {
+  dinner: "Dinner",
+  breakfast: "Breakfast",
+  lunch: "Lunch",
+  vegetarian: "Vegetarian",
+  asian: "Asian",
+  pasta: "Pasta",
+  fish: "Fish",
+  baking: "Baking",
+  dessert: "Dessert"
+};
+var PLAN = [
+  [0, "breakfast", "overnight-oats"],
+  [0, "dinner", "thai-green-curry"],
+  [1, "dinner", "spaghetti-carbonara"],
+  [2, "lunch", "greek-salad"],
+  [2, "dinner", "lemon-herb-salmon"],
+  [3, "dinner", null, "Leftovers", "Use up the curry"],
+  [4, "dinner", "margherita-pizza"],
+  [5, "breakfast", "buttermilk-pancakes"],
+  [5, "dinner", "ramen-bowl"],
+  [6, "dinner", "chicken-tikka-masala"],
+  [8, "dinner", "mushroom-risotto"],
+  [9, "dinner", "beef-tacos"]
+];
+var bySlug = new Map(RECIPES.map((r) => [r.slug, r]));
+var byId = new Map(RECIPES.map((r) => [r.id, r]));
+var isoDay2 = (d) => [d.getFullYear(), String(d.getMonth() + 1).padStart(2, "0"), String(d.getDate()).padStart(2, "0")].join("-");
+var recipeOut = (r) => ({
+  id: r.id,
+  slug: r.slug,
+  name: r.name,
+  url: null,
+  image: "demo",
+  totalTime: r.totalTime,
+  rating: r.rating,
+  categories: r.categories.map((c) => CATEGORIES[c])
+});
+function demoMealie({ cardId, view, category }) {
+  const card = cardId !== void 0 ? findCard(cardId) : void 0;
+  if (!card || card.type !== "mealie") throw new HttpError(404, `Mealie card not found: ${cardId}`);
+  const link = null;
+  const stats = { recipes: 214, categories: Object.keys(CATEGORIES).length, tags: 37, tools: 12, users: 3 };
+  if (view === "recipes") {
+    const wanted = [card.categories || []].flat().map((c) => String(c).toLowerCase());
+    const slugs = wanted.length > 0 ? wanted.filter((s) => CATEGORIES[s]) : Object.keys(CATEGORIES);
+    const categories = slugs.map((slug) => ({ id: `cat-${slug}`, slug, name: CATEGORIES[slug] }));
+    const selected = categories.find((c) => c.slug === category) || categories[0];
+    const recipes = selected ? RECIPES.filter((r) => r.categories.includes(selected.slug)) : [];
+    return { stats, link, view: "recipes", categories, category: selected?.slug ?? null, total: recipes.length * 7, recipes: recipes.map(recipeOut) };
+  }
+  const days = Math.min(MAX_DAYS, Math.max(1, Math.round(Number(card.days) || 7)));
+  const today = /* @__PURE__ */ new Date();
+  today.setHours(0, 0, 0, 0);
+  const meals = [card.meals || []].flat().map((m) => String(m).toLowerCase());
+  const entries = PLAN.filter(([offset, meal]) => offset < days && (meals.length === 0 || meals.includes(meal))).map(([offset, meal, slug, title, note], i) => {
+    const recipe = slug ? recipeOut(bySlug.get(slug)) : null;
+    return {
+      id: `plan-${i}`,
+      date: isoDay2(new Date(today.getTime() + offset * DAY2)),
+      meal,
+      title: recipe?.name || title,
+      note: note || null,
+      recipe
+    };
+  });
+  return {
+    stats,
+    link,
+    view: "plan",
+    plan: { start: isoDay2(today), end: isoDay2(new Date(today.getTime() + (days - 1) * DAY2)), entries }
+  };
+}
+function demoRecipeImage(recipeId) {
+  const r = byId.get(String(recipeId));
+  if (!r) throw new HttpError(404, "No such demo recipe");
+  const body = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300">
+<defs><radialGradient id="g" cx="35%" cy="30%" r="90%"><stop offset="0" stop-color="${r.from}"/><stop offset="1" stop-color="${r.to}"/></radialGradient></defs>
+<rect width="400" height="300" fill="url(#g)"/>
+<circle cx="200" cy="150" r="96" fill="#fff" fill-opacity=".18"/>
+<text x="200" y="152" font-size="120" text-anchor="middle" dominant-baseline="central">${r.emoji}</text>
+</svg>`;
+  return { contentType: "image/svg+xml", body };
+}
+
 // server/index.js
 async function handleLitterRequest(params) {
   prepareHaRequest();
@@ -1091,6 +1388,19 @@ function demoLitterRequest(params) {
   if (params.endpoint === "litterbox_action") return demoLitterAction(params);
   throw new HttpError(400, `Unknown litter box endpoint: ${params.endpoint}`);
 }
+function mealieRoutes(router) {
+  router.get("/mealie/image", async (req, res, next) => {
+    try {
+      const cardId = String(req.query.card_id || "");
+      const recipeId = String(req.query.recipe_id || "");
+      if (!cardId || !recipeId) throw new HttpError(400, "card_id and recipe_id are required");
+      const image = isDemoMode() ? demoRecipeImage(recipeId) : await fetchRecipeImage(cardId, recipeId, String(req.query.size || "min"));
+      res.set({ "Content-Type": image.contentType, "Cache-Control": "private, max-age=86400" }).send(image.body);
+    } catch (err) {
+      next(err);
+    }
+  });
+}
 function setup(ctx2) {
   bind(ctx2);
   ctx2.homeassistant.registerEntityIds(getPrinterEntityIds);
@@ -1102,18 +1412,22 @@ function setup(ctx2) {
       storage: handleStorageRequest,
       promstats: handleServerStatsRequest,
       litterbox: handleLitterRequest,
-      backups: handleBackupsRequest
+      backups: handleBackupsRequest,
+      mealie: handleMealieRequest
     },
     demo: {
       printer: demoPrinterRequest,
       storage: demoStorageRequest,
       promstats: demoServerStatsRequest,
       litterbox: demoLitterRequest,
-      backups: demoBackupsRequest
-    }
+      backups: demoBackupsRequest,
+      mealie: demoMealie
+    },
+    routes: mealieRoutes
   };
 }
 export {
   handleLitterRequest,
+  mealieRoutes,
   setup
 };

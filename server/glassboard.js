@@ -51,3 +51,17 @@ export function HttpError(status, message) {
  * @returns {Error} The error.
  */
 export const upstreamError = (...args) => host().errors.upstreamError(...args);
+
+/** The server log, with the plugin's id in front of each line. */
+export const logger = {
+    info: (...args) => host().logger.info(...args),
+    warn: (...args) => host().logger.warn(...args),
+    error: (...args) => host().logger.error(...args),
+    debug: (...args) => host().logger.debug(...args),
+};
+
+/**
+ * Whether the dashboard runs on simulated data.
+ * @returns {boolean} True in demo mode.
+ */
+export const isDemoMode = () => host().isDemoMode();

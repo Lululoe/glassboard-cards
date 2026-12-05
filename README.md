@@ -1,12 +1,13 @@
 # Glassboard Cards
 
-Five cards for [Glassboard](https://github.com/Lululoe/glassboard), as one plugin:
+Six cards for [Glassboard](https://github.com/Lululoe/glassboard), as one plugin:
 
 - **3D Printer** (`printer`): progress, temperatures, spools and controls of a Bambu Lab printer
 - **Storage** (`storage`): how full a volume is and what takes the space, from Prometheus or Home Assistant
 - **Server Stats** (`promstats`): CPU, memory, storage, network and temperature of a host, from Prometheus
 - **Litter box** (`litterbox`): waste drawer, litter level, visits and weight of each cat, for a Litter-Robot
 - **Backups** (`backups`): how old the last good backup of each source is and whether it failed, from Prometheus or Home Assistant
+- **Mealie** (`mealie`): the meal plan and recipes by category from Mealie, with pictures of the dishes
 
 The printer, storage and litter box cards used to be built into Glassboard. Dashboards that have these cards keep their settings: once the plugin is
 installed, the cards show again as before.
@@ -286,9 +287,58 @@ A datastore row has `used` and `total` instead (PromQL, in bytes), and shows how
       staleAfter: 192
 ```
 
+### Mealie (`mealie`)
+Shows the meal plan from [Mealie](https://mealie.io) as a row of days with a picture of every dish, like a guide of
+upcoming episodes, or recipes by category. The header counts Mealie's recipes, categories and tags, and the meals
+planned. Every picture opens its recipe in Mealie, and the card's title opens your recipes in Mealie (or `link`). The button in the header switches between the meal plan and the
+recipes; days with nothing planned show as an empty place.
+
+Set the address and API key in `services.yaml` (or `MEALIE_URL` and `MEALIE_API_KEY`). Create the key in Mealie under
+**Profile → API Tokens**. The dashboard's server loads the pictures, so the browser doesn't need to reach Mealie. Works with Mealie 1.x, 2.x
+and 3.x.
+
+```yaml
+services:
+  mealie:
+    url: http://mealie:9000
+    apiKey: your-api-token
+    publicUrl: https://mealie.example.com # optional, where recipes open
+```
+
+#### Configuration
+| Option | Type | Default | Description |
+|--------|------|---------|-------------|
+| `view` | string | `plan` | What the card shows first: `plan` or `recipes`. |
+| `days` | number | `7` | Days of the meal plan, from today (at most 31). |
+| `meals` | string[] | all | Meals to show, such as `[dinner]`: `breakfast`, `lunch`, `dinner`, `side`, `snack`, `drink`, `dessert`. |
+| `categories` | string[] | all | Categories offered in the recipes view, by name or slug, in this order. |
+| `category` | string | first | Slug of the category shown first. |
+| `order` | string | `random` | Order of recipes: `random` (the same all day), `recent`, `rating`, `name` or `made`. |
+| `limit` | number | `12` | Recipes shown of a category (at most 30). |
+| `url` | string | `services.mealie.url` | Mealie's address, for a card that reads another instance. The API key always comes from `services.yaml`. |
+| `link` | string | your recipes in Mealie | Where clicking the card's title opens, such as `https://mealie.example.com/g/home/shopping-lists`. |
+| `publicUrl` | string | `url` | Where recipes and the header open, when the browser reaches Mealie under another address. |
+| `group` | string | your group | Group slug in recipe links (`/g/<group>/r/<recipe>`). Read from Mealie when not set. |
+| `title` | string | `Mealie` | The card's title. |
+
+The card can be one to three columns wide and one to three rows tall. Two or more columns wide it shows posters, which
+grow with its height; one column wide it lists the days and recipes one under the other, with a small picture beside
+each name, and scrolls down.
+
+#### Example
+```yaml
+- id: dinners
+  type: mealie
+  colSpan: 3
+  title: Dinners
+  meals: [dinner]
+  days: 10
+  categories: [Dinner, Vegetarian, Dessert]
+```
+
 ## Server API
 
-The cards' data comes from four services of the plugin, called like Glassboard's own (`POST /api`). What a
+The cards' data comes from five services of the plugin, called like Glassboard's own (`POST /api`). What a
 service reads always comes from the card's settings in the dashboard, never from the request.
 
 ### `printer`
@@ -342,7 +392,36 @@ The litter box card's robot, through Home Assistant (`503` if it isn't configure
   can't be read has `error` instead, so the other rows still show. `403` for other cards. The browser works out the
   states, so ages stay current between polls.
 
-In demo mode, all four answer with simulated data.
+### `mealie`
+- **Parameters**:
+  - `cardId`: The `mealie` card.
+  - `view` (string): `plan` (default) or `recipes`.
+  - `category` (string): For `recipes`, the slug of the category; the card's first category when not given.
+- **Response**: Mealie's counts, and the meal plan or the recipes of the category. Recipe `image` changes when the
+  picture does; `url` opens the recipe in Mealie. `link` is the group's recipes in Mealie, which the card's header
+  opens (`null` in demo mode).
+  ```json
+  {
+    "stats": { "recipes": 214, "categories": 9, "tags": 37, "tools": 12, "users": 3 },
+    "link": "http://mealie/g/home",
+    "view": "plan",
+    "plan": {
+      "start": "2026-12-05",
+      "end": "2026-12-11",
+      "entries": [
+        { "id": "…", "date": "2026-12-05", "meal": "dinner", "title": "Thai Green Curry", "note": null,
+          "recipe": { "id": "…", "slug": "thai-green-curry", "name": "Thai Green Curry", "url": "http://mealie/g/home/r/thai-green-curry",
+                      "image": "Xk2a", "totalTime": "PT40M", "rating": 5, "categories": ["Dinner"] } }
+      ]
+    }
+  }
+  ```
+  With `view: recipes` the answer has `categories` (`[{ "id", "name", "slug" }]`), `category`, `total` and `recipes`
+  instead of `plan`.
+
+A recipe's picture is served at `GET /api/plugins/glassboard-cards/mealie/image?card_id=<card>&recipe_id=<id>&size=tiny|min|original`.
+
+In demo mode, all five answer with simulated data.
 
 ## Developing
 

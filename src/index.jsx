@@ -8,9 +8,11 @@ import LitterboxCard from './litterbox/LitterboxCard';
 import LitterboxEditor from './litterbox/LitterboxEditor';
 import BackupsCard from './backups/BackupsCard';
 import BackupsEditor from './backups/BackupsEditor';
+import MealieCard from './mealie/MealieCard';
+import MealieEditor from './mealie/MealieEditor';
 
 /**
- * Glassboard Cards: the 3D printer, storage, server stats, litter box and backups cards.
+ * Glassboard Cards: the 3D printer, storage, server stats, litter box, backups and Mealie cards.
  * @type {{id: string, name: string, register: (api: {registerCard: Function}) => void}}
  */
 const plugin = {
@@ -66,6 +68,17 @@ const plugin = {
             sizes: ['1', '2', '3'],
             defaults: { items: [] },
             Editor: BackupsEditor,
+        });
+        api.registerCard('mealie', {
+            Component: MealieCard,
+            Editor: MealieEditor,
+            headerIcon: true,
+            name: 'Mealie',
+            description: 'Meal plan and recipes by category, with pictures of the dishes',
+            icon: 'sh-mealie',
+            sizes: ['1', '2', '3'],
+            rows: true,
+            defaults: { colSpan: 2 },
         });
     },
 };

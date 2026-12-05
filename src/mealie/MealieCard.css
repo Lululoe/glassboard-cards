@@ -1,0 +1,412 @@
+/* The posters fill the card's height and scroll sideways, so the content itself doesn't scroll;
+   the list of one-column cards scrolls down as usual */
+.mealie-card:not(.is-list) .two-tone-content {
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+}
+
+.mealie-stats {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+}
+
+.mealie-stat {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-variant-numeric: tabular-nums;
+}
+
+.mealie-loading {
+    flex: 1;
+    border-radius: var(--radius-9);
+    background: var(--bg-fill);
+}
+
+/* A row of posters that scrolls sideways, snapping to each day or recipe */
+.mealie-strip {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    gap: 14px;
+    overflow-x: auto;
+    overflow-y: hidden;
+    scroll-snap-type: x proximity;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
+    /* Posters take their size from the strip's height */
+    container-type: size;
+    --mealie-poster-height: clamp(96px, 100cqh, 320px);
+}
+
+.mealie-strip::-webkit-scrollbar {
+    display: none;
+}
+
+.mealie-day {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    flex: 0 0 auto;
+    scroll-snap-align: start;
+}
+
+.mealie-day-header {
+    display: flex;
+    align-items: baseline;
+    gap: 6px;
+    height: 20px;
+    margin-bottom: 8px;
+    white-space: nowrap;
+}
+
+.mealie-day-name {
+    font-size: var(--fs-14);
+    font-weight: 600;
+    color: var(--text-primary);
+}
+
+.mealie-day-date {
+    font-size: var(--fs-12);
+    color: var(--text-secondary);
+}
+
+.mealie-day.is-today .mealie-day-name {
+    color: var(--card-primary, var(--text-primary));
+}
+
+.mealie-day {
+    --mealie-poster-height: clamp(96px, calc(100cqh - 28px), 320px);
+}
+
+.mealie-day-posters {
+    display: flex;
+    gap: 8px;
+}
+
+/* One poster, as tall as the row and three quarters as wide */
+.mealie-poster {
+    position: relative;
+    height: var(--mealie-poster-height);
+    width: calc(var(--mealie-poster-height) * 0.75);
+    flex: 0 0 auto;
+    border-radius: var(--radius-14);
+    overflow: hidden;
+    background: var(--bg-fill);
+    color: #fff;
+    text-decoration: none;
+    isolation: isolate;
+    scroll-snap-align: start;
+    transition: transform var(--duration-standard) var(--ease-standard);
+}
+
+.mealie-poster-link:focus-visible {
+    outline: none;
+    box-shadow: var(--focus-ring);
+}
+
+@media (pointer: fine) {
+    .mealie-poster-link:hover {
+        transform: translateY(-2px);
+    }
+
+    .mealie-poster-link:hover .mealie-poster-img {
+        transform: scale(1.05);
+    }
+}
+
+.mealie-poster-img,
+.mealie-poster-fallback {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    z-index: -2;
+}
+
+.mealie-poster-img {
+    object-fit: cover;
+    transition: transform var(--duration-slow, 400ms) var(--ease-standard);
+}
+
+.mealie-poster-fallback {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding-bottom: 28px;
+    color: var(--text-tertiary);
+    background: var(--bg-fill);
+}
+
+/* Darkens the bottom of the picture so the name stays readable on any photo */
+.mealie-poster-shade {
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background: linear-gradient(180deg, rgba(0, 0, 0, 0.35) 0%, rgba(0, 0, 0, 0) 28%, rgba(0, 0, 0, 0) 45%, rgba(0, 0, 0, 0.78) 100%);
+}
+
+.mealie-poster.is-note .mealie-poster-shade {
+    background: none;
+}
+
+.mealie-poster.is-note {
+    color: var(--text-primary);
+}
+
+.mealie-poster-badge {
+    position: absolute;
+    top: 7px;
+    left: 7px;
+    padding: 2px 7px;
+    border-radius: var(--radius-pill);
+    font-size: var(--fs-11);
+    font-weight: 600;
+    letter-spacing: 0.02em;
+    color: #fff;
+    background: rgba(0, 0, 0, 0.35);
+    backdrop-filter: blur(calc(8px * var(--blur-scale)));
+    -webkit-backdrop-filter: blur(calc(8px * var(--blur-scale)));
+}
+
+.mealie-poster.is-note .mealie-poster-badge {
+    color: var(--text-secondary);
+    background: var(--bg-fill);
+}
+
+.mealie-poster-text {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    padding: 8px 9px 9px;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.mealie-poster-title {
+    font-size: var(--fs-13);
+    font-weight: 600;
+    line-height: 1.2;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
+}
+
+.mealie-poster.is-note .mealie-poster-title {
+    text-shadow: none;
+}
+
+.mealie-poster-meta {
+    display: flex;
+    gap: 8px;
+    font-size: var(--fs-11);
+    opacity: 0.85;
+    white-space: nowrap;
+    overflow: hidden;
+}
+
+.mealie-poster-meta-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+/* A day with nothing planned keeps its place in the row */
+.mealie-poster.is-empty {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    background: none;
+    border: var(--seperator-width, 1px) dashed var(--color-separator);
+    color: var(--text-tertiary);
+    font-size: var(--fs-12);
+    text-align: center;
+    padding: 8px;
+}
+
+.mealie-recipes {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.mealie-chips {
+    display: flex;
+    gap: 6px;
+    overflow-x: auto;
+    scrollbar-width: none;
+    flex: 0 0 auto;
+}
+
+.mealie-chips::-webkit-scrollbar {
+    display: none;
+}
+
+.mealie-chip {
+    flex: 0 0 auto;
+    padding: 4px 11px;
+    border-radius: var(--radius-pill);
+    font-size: var(--fs-12);
+    font-weight: 500;
+    color: var(--text-secondary);
+    background: var(--bg-fill);
+    transition: background var(--duration-standard) var(--ease-standard), color var(--duration-standard) var(--ease-standard);
+}
+
+@media (pointer: fine) {
+    .mealie-chip:hover {
+        background: var(--bg-fill-hover);
+    }
+}
+
+.mealie-chip.is-active {
+    color: var(--text-primary);
+    background: var(--bg-fill-hover);
+    box-shadow: inset 0 0 0 1px var(--color-separator);
+}
+
+.mealie-chip:focus-visible {
+    outline: none;
+    box-shadow: var(--focus-ring);
+}
+
+.mealie-strip-recipes {
+    gap: 8px;
+}
+
+/* One column wide: days and recipes one under the other */
+.mealie-list {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.mealie-list-day {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.mealie-list-day + .mealie-list-day {
+    margin-top: 8px;
+}
+
+.mealie-list-day .mealie-day-header {
+    height: auto;
+    margin-bottom: 0;
+}
+
+.mealie-list-day.is-today .mealie-day-name {
+    color: var(--card-primary, var(--text-primary));
+}
+
+.mealie-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 6px;
+    border-radius: var(--radius-14);
+    background: var(--bg-fill);
+    color: var(--text-primary);
+    text-decoration: none;
+    min-width: 0;
+    transition: background var(--duration-standard) var(--ease-standard);
+}
+
+@media (pointer: fine) {
+    .mealie-row-link:hover {
+        background: var(--bg-fill-hover);
+    }
+}
+
+.mealie-row-link:focus-visible {
+    outline: none;
+    box-shadow: var(--focus-ring);
+}
+
+.mealie-row.is-empty {
+    padding: 10px 12px;
+    background: none;
+    border: var(--seperator-width, 1px) dashed var(--color-separator);
+    color: var(--text-tertiary);
+    font-size: var(--fs-12);
+}
+
+/* A small square of the dish, using the poster's picture and fallback */
+.mealie-row-thumb {
+    position: relative;
+    flex: 0 0 auto;
+    width: 48px;
+    height: 48px;
+    border-radius: var(--radius-9);
+    overflow: hidden;
+    isolation: isolate;
+}
+
+.mealie-row-thumb .mealie-poster-fallback {
+    padding-bottom: 0;
+}
+
+.mealie-row-thumb .mealie-poster-fallback svg {
+    width: 20px;
+    height: 20px;
+}
+
+.mealie-row-text {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.mealie-row-title {
+    font-size: var(--fs-13);
+    font-weight: 600;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.mealie-row-meta {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: var(--fs-12);
+    color: var(--text-secondary);
+    white-space: nowrap;
+    overflow: hidden;
+}
+
+.mealie-row-badge {
+    font-weight: 600;
+    color: var(--text-secondary);
+}
+
+.mealie-row-meta-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.mealie-row-chevron {
+    flex: 0 0 auto;
+    color: var(--text-tertiary);
+}
