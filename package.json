@@ -2,7 +2,7 @@
   "name": "glassboard-cards",
   "private": true,
   "version": "1.2.0",
-  "description": "3D printer, storage, server stats and litter box cards for Glassboard",
+  "description": "3D printer, storage, server stats, litter box and backups cards for Glassboard",
   "type": "module",
   "scripts": {
     "build": "vite build && npm run build:server",

@@ -1,0 +1,143 @@
+/* Backups card: one row per backup, with its state as a dot and, unless it is fine, a pill */
+.backups-card .two-tone-content {
+    padding: 6px 20px 10px;
+    overflow-y: auto;
+}
+
+.backups-list {
+    display: grid;
+    grid-template-columns: repeat(var(--list-cols), minmax(0, 1fr));
+    column-gap: 28px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.backups-row {
+    --state: var(--system-green);
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+    padding: 5px 0;
+    border-bottom: 1px solid var(--color-separator);
+    font-size: var(--fs-14);
+    line-height: 1.25rem;
+}
+
+.backups-row.is-unknown {
+    --state: var(--system-gray);
+}
+
+.backups-row.is-stale,
+.backups-row.is-warn {
+    --state: var(--system-orange);
+}
+
+.backups-row.is-failed {
+    --state: var(--system-red);
+}
+
+.backups-dot {
+    width: 8px;
+    height: 8px;
+    flex-shrink: 0;
+    border-radius: var(--radius-round);
+    background: var(--state);
+}
+
+:root[data-style="terminal"] .backups-dot {
+    border-radius: 0;
+}
+
+.backups-icon {
+    flex-shrink: 0;
+    color: var(--text-secondary);
+}
+
+.backups-text {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.backups-name,
+.backups-detail {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.backups-name {
+    color: var(--text-primary);
+}
+
+.backups-detail {
+    font-size: var(--fs-12);
+    line-height: 1rem;
+    color: var(--text-tertiary);
+}
+
+.backups-value {
+    flex-shrink: 0;
+    min-width: 4.5em;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+    color: var(--text-secondary);
+}
+
+.backups-row.is-stale .backups-value,
+.backups-row.is-warn .backups-value {
+    color: var(--system-orange-text);
+}
+
+.backups-row.is-failed .backups-value {
+    color: var(--system-red-text);
+}
+
+/* Maintenance: the storage and upkeep around the backups */
+.backups-section {
+    margin-top: 10px;
+}
+
+.backups-section-title {
+    margin: 0 0 2px;
+    font-size: var(--fs-12);
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--text-tertiary);
+}
+
+/* Header: how full the datastore is, as big as the storage card's */
+.backups-percent {
+    font-size: var(--fs-28);
+    font-weight: 600;
+    letter-spacing: -0.02em;
+    line-height: 1;
+    color: var(--text-primary);
+    font-variant-numeric: tabular-nums;
+}
+
+.backups-percent small {
+    margin-left: 1px;
+    font-size: var(--fs-15);
+    font-weight: 500;
+    color: var(--text-secondary);
+}
+
+.backups-percent.is-warn {
+    color: var(--system-orange-text);
+}
+
+.backups-percent.is-failed {
+    color: var(--system-red-text);
+}
+
+/* The dot already says it on a narrow card; the pill only fits where there is room */
+@container tile (max-width: 300px) {
+    .backups-pill {
+        display: none;
+    }
+}
